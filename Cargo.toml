@@ -15,6 +15,7 @@ rustext-syntax = { path = "crates/rustext-syntax" }
 rustext-diff = { path = "crates/rustext-diff" }
 rustext-egui = { path = "crates/rustext-egui" }
 rustext-lsp = { path = "crates/rustext-lsp" }
+rustext-workspace = { path = "crates/rustext-workspace" }
 ropey = { version = "1.6", default-features = false, features = ["simd"] }
 unicode-segmentation = "1.13"
 regex = "1.13"
@@ -27,6 +28,8 @@ nucleo-matcher = "0.3"
 egui = "0.37"
 eframe = "0.37"
 rfd = "0.17"
+ignore = "0.4"
+tempfile = "3"
 egui_kittest = "0.37"
 
 [workspace.lints.rust]

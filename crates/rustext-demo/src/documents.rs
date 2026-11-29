@@ -1,10 +1,11 @@
 //! The editor page's open documents: a tab per file, opened from and saved to disk, Sublime's
-//! shortcuts (Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+W) and files dropped on the window.
+//! shortcuts (Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+W) and files dropped on the window,
+//! and the opened folder in a sidebar (Ctrl+B), read again on save and when the window is focused.
 
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
-use rustext_egui::Keymap;
+use rustext_egui::{FileExplorer, Keymap};
 use rustext_syntax::LanguageRegistry;
 
 use crate::editor_page::EditorPage;
@@ -13,12 +14,13 @@ use crate::theme_choice::ThemeChoice;
 pub struct Documents {
     pub tabs: Vec<EditorPage>,
     pub active: usize,
-    /// The folder opened, where dialogs start.
-    pub folder: Option<PathBuf>,
+    /// The folder opened, shown in the sidebar; dialogs start there.
+    explorer: Option<FileExplorer>,
     languages: LanguageRegistry,
     /// The dirty tab waiting for Save, Discard or Cancel before it closes.
     closing: Option<usize>,
     shows_options: bool,
+    shows_sidebar: bool,
     status: String,
 }
 
@@ -30,6 +32,7 @@ enum Request {
     Save,
     SaveAs,
     Close(usize),
+    ToggleSidebar,
 }
 
 impl Documents {
@@ -37,10 +40,11 @@ impl Documents {
         Self {
             tabs,
             active: 0,
-            folder,
+            explorer: folder.as_deref().map(FileExplorer::new),
             languages: languages.clone(),
             closing: None,
             shows_options: true,
+            shows_sidebar: true,
             status: String::new(),
         }
     }
@@ -76,12 +80,16 @@ impl Documents {
         for path in dropped {
             self.open(&path, theme_choice);
         }
+        if ui.ctx().input(|input| input.events.contains(&egui::Event::WindowFocused(true))) {
+            self.rescan();
+        }
 
         egui::Panel::top("tabs").show(ui, |ui| {
             ui.horizontal(|ui| {
                 requests.extend(self.tab_bar(ui));
             });
         });
+        self.sidebar(ui, theme_choice);
         for request in requests {
             self.handle(request, theme_choice);
         }
@@ -100,6 +108,29 @@ impl Documents {
         }
     }
 
+    fn sidebar(&mut self, ui: &mut egui::Ui, theme_choice: &ThemeChoice) {
+        let active = self.tabs.get(self.active).and_then(EditorPage::path).map(Path::to_path_buf);
+        let Some(explorer) = self.explorer.as_mut().filter(|_| self.shows_sidebar) else { return };
+        let clicked = egui::Panel::left("sidebar")
+            .resizable(true)
+            .default_size(220.0)
+            .show(ui, |ui| explorer.show(ui, active.as_deref()))
+            .inner;
+        if let Some(path) = clicked {
+            self.open(&path, theme_choice);
+        }
+    }
+
+    fn rescan(&mut self) {
+        if let Some(explorer) = &mut self.explorer {
+            explorer.rescan();
+        }
+    }
+
+    fn folder(&self) -> Option<&Path> {
+        self.explorer.as_ref().map(|explorer| explorer.tree().root())
+    }
+
     fn tab_bar(&mut self, ui: &mut egui::Ui) -> Vec<Request> {
         let mut requests = Vec::new();
         ui.menu_button("File", |ui| {
@@ -109,6 +140,7 @@ impl Documents {
                 ("Open folder…", Request::OpenFolder),
                 ("Save (Ctrl+S)", Request::Save),
                 ("Save as… (Ctrl+Shift+S)", Request::SaveAs),
+                ("Toggle sidebar (Ctrl+B)", Request::ToggleSidebar),
             ] {
                 if ui.button(label).clicked() {
                     requests.push(request);
@@ -148,11 +180,13 @@ impl Documents {
             }
             Request::OpenFolder => {
                 if let Some(folder) = self.dialog().pick_folder() {
-                    self.folder = Some(folder);
+                    self.explorer = Some(FileExplorer::new(&folder));
+                    self.shows_sidebar = true;
                 }
             }
             Request::Save => self.save(false),
             Request::SaveAs => self.save(true),
+            Request::ToggleSidebar => self.shows_sidebar = !self.shows_sidebar,
             Request::Close(index) => match self.tabs.get(index) {
                 Some(tab) if tab.is_dirty() => self.closing = Some(index),
                 Some(_) => self.close(index),
@@ -162,7 +196,7 @@ impl Documents {
     }
 
     fn dialog(&self) -> rfd::FileDialog {
-        let start = self.active_path_folder().or_else(|| self.folder.clone());
+        let start = self.active_path_folder().or_else(|| self.folder().map(Path::to_path_buf));
         start.map_or_else(rfd::FileDialog::new, |folder| rfd::FileDialog::new().set_directory(folder))
     }
 
@@ -178,8 +212,9 @@ impl Documents {
             let Some(path) = dialog.set_file_name(tab.file_name()).save_file() else { return };
             tab.set_path(path);
         }
-        if let Err(error) = tab.save() {
-            self.status = format!("Cannot save {}: {error}", tab.file_name());
+        match tab.save() {
+            Ok(()) => self.rescan(),
+            Err(error) => self.status = format!("Cannot save {}: {error}", tab.file_name()),
         }
     }
 
@@ -219,7 +254,7 @@ impl Documents {
 
     fn update_title(&self, ctx: &egui::Context) {
         let file = self.tabs.get(self.active).map(EditorPage::file_name);
-        let folder = self.folder.as_deref().and_then(Path::file_name).map(|name| name.to_string_lossy());
+        let folder = self.folder().and_then(Path::file_name).map(|name| name.to_string_lossy());
         let title = [file.map(str::to_string), folder.map(|name| name.to_string()), Some("rustext playground".into())]
             .into_iter()
             .flatten()
@@ -239,9 +274,13 @@ fn shortcut_requests(ctx: &egui::Context, active: usize) -> Vec<Request> {
         if input.consume_shortcut(&KeyboardShortcut::new(command_shift, Key::S)) {
             requests.push(Request::SaveAs);
         }
-        for (key, request) in
-            [(Key::S, Request::Save), (Key::O, Request::Open), (Key::N, Request::New), (Key::W, Request::Close(active))]
-        {
+        for (key, request) in [
+            (Key::S, Request::Save),
+            (Key::O, Request::Open),
+            (Key::N, Request::New),
+            (Key::W, Request::Close(active)),
+            (Key::B, Request::ToggleSidebar),
+        ] {
             if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, key)) {
                 requests.push(request);
             }

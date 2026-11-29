@@ -31,6 +31,7 @@ Start here, in this order:
 | `crates/rustext-syntax` | languages and tokenizing (syntect + two-face grammars), themes |
 | `crates/rustext-diff` | line diff, inner changes, aligned rows, collapsed regions, patches for staging |
 | `crates/rustext-egui` | `CodeEditor`, `DiffEditor` and `MergeEditor` widgets |
+| `crates/rustext-workspace` | an open folder without egui: file tree (Sublime's sidebar, later finder and find in files) |
 | `crates/rustext-lsp` | a Language Server Protocol client implementing `LanguageServices` |
 | `crates/rustext-demo` | the playground |
 

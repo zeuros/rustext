@@ -114,7 +114,7 @@ A milestone is done when: its boxes are ticked, `cargo test --workspace` and
 
 ## M15. Sublime Text features
 Pure logic in a new egui-free crate `rustext-workspace`; widgets in `rustext-egui/src/workspace/`.
-- [ ] Sidebar file explorer (.gitignore honored, rescan on save or focus, Ctrl+B)
+- [x] Sidebar file explorer (.gitignore honored, rescan on save or focus, Ctrl+B)
 - [ ] Fuzzy file finder, Ctrl+P (nucleo-matcher, `:line` and `@symbol` suffixes, preview tab)
 - [ ] Indexed find in files, Ctrl+Shift+F (background trigram index narrows the files, the regex
   runs on those only; results grouped by file; F4 / Shift+F4)
@@ -159,10 +159,13 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M15 in order (sidebar explorer first), then M16. M14 is done (`playground.yml` not yet run on GitHub). One commit per item, with tests and docs; stop
+**Next**: M15 in order (fuzzy file finder next), then M16. `playground.yml` not yet run on GitHub. One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- Sidebar explorer: `rustext_workspace::FileTree` (scan with `ignore`, `.gitignore` honored
+  without Git, folders first) and `rustext_egui::FileExplorer`; the playground's Ctrl+B, rescans
+  on save and window focus. Tabs, open/save and dropped files in the playground (M14).
 - Minimap marks (D35): find matches, selections and `Decoration::minimap` (diagnostics) colored
   behind the minimap's text; the minimap moved to `code_editor/minimap.rs`.
 - Linked editing (`EditingConfig::linked_editing`, D34): typing in a tag name renames its pair,

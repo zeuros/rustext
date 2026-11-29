@@ -1,0 +1,17 @@
+[package]
+name = "rustext-workspace"
+description = "Folder-level logic of the rustext editor: file tree, fuzzy finder, find in files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ignore.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
