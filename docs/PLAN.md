@@ -105,13 +105,52 @@ A milestone is done when: its boxes are ticked, `cargo test --workspace` and
 - [x] Command palette (F1, Ctrl+Shift+P; every keymap binding by name with its keys)
 - [x] Inlay hints, code lens, inline completions (ghost text) — injected text decorations, inlay hints from `LanguageServices::inlay_hints` (LSP too) and ghost text from `LanguageServices::inline_completion`; code lens not yet
 
+## M14. Playground as a small editor
+- [ ] Release pipeline `.github/workflows/playground.yml`: gitgud's six targets (Linux x64/arm64
+  on ubuntu-22.04, Windows x64/arm64, macOS x64/arm64), `cargo build -p rustext-demo --release
+  --target`, a .tar.gz / .zip per target uploaded on main pushes, attached to a release on `v*` tags
+- [ ] Documents and tabs: Open file / Open folder / Save / Save as (rfd, `xdg-portal`), close tab,
+  dirty dot, files dropped on the window open, `rustext-demo <file|folder>`, options panel toggled
+
+## M15. Sublime Text features
+Pure logic in a new egui-free crate `rustext-workspace`; widgets in `rustext-egui/src/workspace/`.
+- [ ] Sidebar file explorer (.gitignore honored, rescan on save or focus, Ctrl+B)
+- [ ] Fuzzy file finder, Ctrl+P (nucleo-matcher, `:line` and `@symbol` suffixes, preview tab)
+- [ ] Indexed find in files, Ctrl+Shift+F (background trigram index narrows the files, the regex
+  runs on those only; results grouped by file; F4 / Shift+F4)
+- [ ] Go to definition across files (symbol index from tree-sitter tags; F12 without a language
+  server; Ctrl+Shift+R)
+- [ ] Sessions (folder, tabs, selections, folds, scroll, through eframe persistence)
+- [ ] Build command, Ctrl+Shift+B (rustc, gcc/clang, tsc, Python output parsed into problems,
+  shown as diagnostics, F4 between them)
+
+## M16. GitCraft fit
+In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requirements`).
+- P0
+  - [ ] `rustext-egui` depends on `egui = { default-features = false }`
+  - [ ] Tree-sitter grammars behind cargo features (one per language, plus `all`)
+  - [ ] `DiffDocument::with_diff` / `set_diff`: a diff supplied by the host
+  - [ ] `rustext_diff::unified`: Git's unified hunks to a `LineDiff`
+  - [ ] Picked lines in Git's hunk numbering (hunk index, line indices in its body)
+  - [ ] Host actions on hunk headers, reported in `DiffResponse`
+  - [ ] `Keymap::handles(modifiers, key)`
+  - [ ] Conflict-marker parsing (with `conflict-marker-size`) into `MergeRegion`s
+  - [ ] Per-line merge picks
+  - [ ] `MergeDocument::set_region_text` and a note on a conflict
+- P1
+  - [ ] A font family in `ViewConfig`
+  - [ ] A CRLF / LF preference for new lines
+  - [ ] Copy as coloured HTML
+  - [ ] A `MergeDocument` revision counter
+  - [ ] A CI job building against GitCraft's egui patch block
+
 ## M13. Gitgud integration
 - [x] An adapter matching gitgud's uses (table in MONACO_FEATURES.md) — `docs/GITGUD_INTEGRATION.md` maps each Monaco use to the API; `tests/gitgud_snippets.rs` keeps it compiling
 - [x] Performance: 100k-line file opens and scrolls at 60 fps (see D19 for the numbers); 10k-line diff in 4 ms, 100k in 45 ms (D14)
 
 ## Where to resume
 
-Last updated: 2026-11-27, after the second round chosen by the user (D29–D35).
+Last updated: 2026-11-29, M14–M16 planned (playground, Sublime features, GitCraft fit).
 
 **State**: M0–M10 done, M11 and M12 mostly done, M13 done (integration guide, performance).
 `scripts/check.sh` green; ~400 tests, including seeded random tests (`random_commands.rs`
@@ -120,8 +159,8 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: the list the user chose is done. Left out on purpose so far: see
-`MONACO_FEATURES.md` rows still `todo`; ask the user before picking new ones.
+**Next**: M14 in order, then M15, then M16. One commit per item, with tests and docs; stop
+after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
 - Minimap marks (D35): find matches, selections and `Decoration::minimap` (diagnostics) colored
