@@ -26,6 +26,7 @@ lsp-types = "0.97"
 nucleo-matcher = "0.3"
 egui = "0.37"
 eframe = "0.37"
+rfd = "0.17"
 egui_kittest = "0.37"
 
 [workspace.lints.rust]

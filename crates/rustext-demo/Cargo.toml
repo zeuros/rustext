@@ -16,6 +16,7 @@ rustext-diff.workspace = true
 rustext-lsp.workspace = true
 egui.workspace = true
 eframe = { workspace = true, features = ["glow", "__screenshot"] }
+rfd.workspace = true
 
 [lints]
 workspace = true

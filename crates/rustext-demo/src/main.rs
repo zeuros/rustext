@@ -1,7 +1,8 @@
 //! The rustext playground: the editor and the diff editor with their options on the side, like
 //! Monaco's playground.
 //!
-//! `rustext-demo [file]` opens a file (a sample when none is given);
+//! `rustext-demo [file|folder]` opens a file (a sample when none is given) or a folder; the
+//! editor page has tabs, and Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S / Ctrl+W as in Sublime;
 //! `rustext-demo --diff <old> <new>` opens a diff; `--page diff` starts on the diff page;
 //! `--inline` shows the diff inline; `--find <pattern>` opens the find widget;
 //! `--showcase` folds a block, shows whitespace and puts the cursor on a bracket; `--blame`
@@ -11,6 +12,7 @@
 //! `--minimap` shows the minimap; `--lsp "<server command>"` uses a language server.
 
 mod diff_page;
+mod documents;
 mod editor_page;
 mod merge_page;
 mod theme_choice;
@@ -20,6 +22,7 @@ use rustext_egui::Keymap;
 use rustext_syntax::LanguageRegistry;
 
 use crate::diff_page::DiffPage;
+use crate::documents::Documents;
 use crate::editor_page::EditorPage;
 use crate::merge_page::MergePage;
 use crate::theme_choice::ThemeChoice;
@@ -37,7 +40,7 @@ struct Playground {
     page: Page,
     theme_choice: ThemeChoice,
     keymap: Keymap,
-    editor_page: EditorPage,
+    documents: Documents,
     diff_page: DiffPage,
     merge_page: MergePage,
 }
@@ -57,7 +60,7 @@ impl eframe::App for Playground {
             });
         });
         match self.page {
-            Page::Editor => self.editor_page.show(ui, &self.theme_choice, &self.keymap),
+            Page::Editor => self.documents.show(ui, &self.theme_choice, &self.keymap),
             Page::Diff => self.diff_page.show(ui, &self.theme_choice, &self.keymap),
             Page::Merge => self.merge_page.show(ui, &self.theme_choice, &self.keymap),
         }
@@ -140,9 +143,10 @@ fn read(path: &str) -> String {
 #[expect(clippy::too_many_lines, reason = "predates the complexity lints (D28)")]
 fn main() -> eframe::Result {
     let arguments = parse_arguments();
+    let folder = arguments.file.as_ref().map(std::path::PathBuf::from).filter(|path| path.is_dir());
     let (file_name, content) = match &arguments.file {
-        Some(path) => (path.clone(), read(path)),
-        None => ("sample.rs".to_string(), SAMPLE.to_string()),
+        Some(path) if folder.is_none() => (path.clone(), read(path)),
+        _ => ("sample.rs".to_string(), SAMPLE.to_string()),
     };
     let (diff_file_name, old_content, new_content) = match &arguments.diff_files {
         Some((old_path, new_path)) => (new_path.clone(), read(old_path), read(new_path)),
@@ -167,7 +171,7 @@ fn main() -> eframe::Result {
             let theme_choice = ThemeChoice::Dark;
             Ok(Box::new(Playground {
                 page: arguments.page,
-                editor_page: {
+                documents: {
                     let mut editor_page = EditorPage::new(
                         &languages,
                         &theme_choice,
@@ -196,7 +200,10 @@ fn main() -> eframe::Result {
                     if let Some(columns) = arguments.wrap_columns {
                         editor_page.set_word_wrap(rustext_egui::code_editor::WordWrap::Column(columns));
                     }
-                    editor_page
+                    if let Some(path) = arguments.file.as_ref().filter(|_| folder.is_none()) {
+                        editor_page.set_path(std::path::PathBuf::from(path));
+                    }
+                    Documents::new(&languages, vec![editor_page], folder)
                 },
                 diff_page: {
                     let mut diff_page = DiffPage::new(

@@ -1,5 +1,7 @@
 //! The playground's editor page: one file in a `CodeEditor`, its options on the side.
 
+use std::path::{Path, PathBuf};
+
 use eframe::egui;
 use rustext_core::indentation::Indentation;
 use rustext_core::services::CodeLens;
@@ -15,6 +17,8 @@ pub struct EditorPage {
     view: EditorView,
     view_config: ViewConfig,
     file_name: String,
+    /// Where the document is saved; `None` until it is saved once.
+    path: Option<PathBuf>,
     saved_version: u64,
     last_action: String,
     languages: LanguageRegistry,
@@ -143,6 +147,7 @@ impl EditorPage {
             view,
             view_config,
             file_name,
+            path: None,
             last_action: String::new(),
             highlighter: SyntaxHighlighter::new(languages, language, theme_choice.syntax_theme()),
             languages: languages.clone(),
@@ -155,13 +160,49 @@ impl EditorPage {
         }
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, theme_choice: &ThemeChoice, keymap: &Keymap) {
+    pub fn file_name(&self) -> &str {
+        &self.file_name
+    }
+
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.state.history().version() != self.saved_version
+    }
+
+    /// The file is at `path` from now on: its name and language follow it.
+    pub fn set_path(&mut self, path: PathBuf) {
+        self.file_name =
+            path.file_name().map_or_else(|| path.display().to_string(), |name| name.to_string_lossy().into());
+        self.path = Some(path);
+        let language = self.languages.detect(&self.file_name, &self.state.text().line_content(0));
+        self.state.language = language.configuration.clone();
+        self.highlighter.set_language(language);
+    }
+
+    /// Writes the text to its path; the document is clean afterwards.
+    pub fn save(&mut self) -> std::io::Result<()> {
+        let path = self.path.clone().ok_or_else(|| std::io::Error::other("the document has no path"))?;
+        std::fs::write(&path, self.state.text().to_string())?;
+        self.saved_version = self.state.history().version();
+        self.last_action = format!("saved {}", path.display());
+        Ok(())
+    }
+
+    pub fn show(&mut self, ui: &mut egui::Ui, theme_choice: &ThemeChoice, keymap: &Keymap, shows_options: bool) {
         if self.highlighted_theme != *theme_choice {
             self.highlighter.set_theme(theme_choice.syntax_theme());
             self.highlighted_theme = *theme_choice;
         }
         let theme = theme_choice.theme();
-        egui::Panel::left("editor-options").resizable(true).default_size(220.0).show(ui, |ui| self.options_panel(ui));
+        if shows_options {
+            egui::Panel::left("editor-options")
+                .resizable(true)
+                .default_size(220.0)
+                .show(ui, |ui| self.options_panel(ui));
+        }
         egui::Panel::bottom("editor-status").show(ui, |ui| self.status_bar(ui));
         let decorations = self.demo_decorations(&theme);
         self.refresh_code_lenses();
@@ -372,7 +413,7 @@ impl EditorPage {
         let primary = self.state.selections().primary();
         let head = text.position(primary.head);
         let selection_count = self.state.selections().len();
-        let is_dirty = self.state.history().version() != self.saved_version;
+        let is_dirty = self.is_dirty();
         let indentation = self.state.config.indentation;
         ui.horizontal(|ui| {
             ui.label(format!("{}{}", self.file_name, if is_dirty { " ●" } else { "" }));

@@ -109,7 +109,7 @@ A milestone is done when: its boxes are ticked, `cargo test --workspace` and
 - [x] Release pipeline `.github/workflows/playground.yml`: gitgud's six targets (Linux x64/arm64
   on ubuntu-22.04, Windows x64/arm64, macOS x64/arm64), `cargo build -p rustext-demo --release
   --target`, a .tar.gz / .zip per target uploaded on main pushes, attached to a release on `v*` tags
-- [ ] Documents and tabs: Open file / Open folder / Save / Save as (rfd, `xdg-portal`), close tab,
+- [x] Documents and tabs: Open file / Open folder / Save / Save as (rfd, `xdg-portal`), close tab,
   dirty dot, files dropped on the window open, `rustext-demo <file|folder>`, options panel toggled
 
 ## M15. Sublime Text features
@@ -159,7 +159,7 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M14 (pipeline done: `playground.yml`, not yet run on GitHub) in order, then M15, then M16. One commit per item, with tests and docs; stop
+**Next**: M15 in order (sidebar explorer first), then M16. M14 is done (`playground.yml` not yet run on GitHub). One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
