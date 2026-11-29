@@ -10,6 +10,9 @@ cargo run -p rustext-demo --release -- some/file.rs # open a file
 cargo run -p rustext-demo --release -- --diff old.rs new.rs
 ```
 
+Builds of the playground for Linux, Windows and macOS (x64 and arm64) are the artifacts of the
+[Playground workflow](.github/workflows/playground.yml), and are attached to `v*` releases.
+
 ## What works
 
 **Editing**: multi-cursor (Ctrl+D, Ctrl+Shift+L, Alt+click, Ctrl+Alt+↑/↓, Shift+Alt+drag box

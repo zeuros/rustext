@@ -106,7 +106,7 @@ A milestone is done when: its boxes are ticked, `cargo test --workspace` and
 - [x] Inlay hints, code lens, inline completions (ghost text) — injected text decorations, inlay hints from `LanguageServices::inlay_hints` (LSP too) and ghost text from `LanguageServices::inline_completion`; code lens not yet
 
 ## M14. Playground as a small editor
-- [ ] Release pipeline `.github/workflows/playground.yml`: gitgud's six targets (Linux x64/arm64
+- [x] Release pipeline `.github/workflows/playground.yml`: gitgud's six targets (Linux x64/arm64
   on ubuntu-22.04, Windows x64/arm64, macOS x64/arm64), `cargo build -p rustext-demo --release
   --target`, a .tar.gz / .zip per target uploaded on main pushes, attached to a release on `v*` tags
 - [ ] Documents and tabs: Open file / Open folder / Save / Save as (rfd, `xdg-portal`), close tab,
@@ -159,7 +159,7 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M14 in order, then M15, then M16. One commit per item, with tests and docs; stop
+**Next**: M14 (pipeline done: `playground.yml`, not yet run on GitHub) in order, then M15, then M16. One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
