@@ -182,6 +182,14 @@ impl EditorPage {
         self.highlighter.set_language(language);
     }
 
+    /// Puts the cursor at the start of `line` (the last line when past it) and scrolls to it.
+    pub fn go_to_line(&mut self, line: usize) {
+        let text = self.state.text();
+        let offset = text.line_start(line.min(text.line_count().saturating_sub(1)));
+        self.state.execute(rustext_core::Command::SetSelections(rustext_core::Selections::cursor(offset)));
+        self.view.reveal_cursor();
+    }
+
     /// Writes the text to its path; the document is clean afterwards.
     pub fn save(&mut self) -> std::io::Result<()> {
         let path = self.path.clone().ok_or_else(|| std::io::Error::other("the document has no path"))?;

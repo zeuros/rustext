@@ -14,4 +14,4 @@ pub use diff_editor::{DiffDocument, DiffEditor, DiffResponse, DiffSide, DiffView
 pub use keymap::{Action, Keymap};
 pub use merge_editor::{MergeDocument, MergeEditor, MergeResponse};
 pub use theme::EditorTheme;
-pub use workspace::FileExplorer;
+pub use workspace::{FileExplorer, GotoAnything, GotoEvent};

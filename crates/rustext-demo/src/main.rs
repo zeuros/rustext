@@ -4,7 +4,8 @@
 //! `rustext-demo [file|folder]` opens a file (a sample when none is given) or a folder; the
 //! editor page has tabs, and Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S / Ctrl+W as in Sublime;
 //! `rustext-demo --diff <old> <new>` opens a diff; `--page diff` starts on the diff page;
-//! `--inline` shows the diff inline; `--find <pattern>` opens the find widget;
+//! `--inline` shows the diff inline; `--find <pattern>` opens the find widget; `--goto <typed>`
+//! opens Goto Anything (Ctrl+P) over the folder given;
 //! `--showcase` folds a block, shows whitespace and puts the cursor on a bracket; `--blame`
 //! turns the blame demo on; `--code-lens` the code lens demo; `--bracket-guides` shows the
 //! bracket pair guide of a cursor inside a loop; `--wrap <columns>` wraps lines (diffs too);
@@ -74,6 +75,7 @@ struct Arguments {
     page: Page,
     inline: bool,
     find: Option<String>,
+    goto: Option<String>,
     showcase: bool,
     blame: bool,
     code_lens: bool,
@@ -92,6 +94,7 @@ fn parse_arguments() -> Arguments {
         page: Page::Editor,
         inline: false,
         find: None,
+        goto: None,
         showcase: false,
         blame: false,
         code_lens: false,
@@ -112,6 +115,7 @@ fn parse_arguments() -> Arguments {
                 }
             }
             "--find" => arguments.find = raw.next(),
+            "--goto" => arguments.goto = raw.next(),
             "--showcase" => arguments.showcase = true,
             "--blame" => arguments.blame = true,
             "--code-lens" => arguments.code_lens = true,
@@ -203,7 +207,11 @@ fn main() -> eframe::Result {
                     if let Some(path) = arguments.file.as_ref().filter(|_| folder.is_none()) {
                         editor_page.set_path(std::path::PathBuf::from(path));
                     }
-                    Documents::new(&languages, vec![editor_page], folder)
+                    let mut documents = Documents::new(&languages, vec![editor_page], folder);
+                    if let Some(typed) = &arguments.goto {
+                        documents.find_file(typed);
+                    }
+                    documents
                 },
                 diff_page: {
                     let mut diff_page = DiffPage::new(

@@ -1,11 +1,12 @@
 //! The editor page's open documents: a tab per file, opened from and saved to disk, Sublime's
 //! shortcuts (Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+W) and files dropped on the window,
-//! and the opened folder in a sidebar (Ctrl+B), read again on save and when the window is focused.
+//! and the opened folder in a sidebar (Ctrl+B), read again on save and when the window is focused;
+//! Ctrl+P finds a file of the folder, previewing each file the selection moves onto.
 
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
-use rustext_egui::{FileExplorer, Keymap};
+use rustext_egui::{FileExplorer, GotoAnything, GotoEvent, Keymap};
 use rustext_syntax::LanguageRegistry;
 
 use crate::editor_page::EditorPage;
@@ -21,6 +22,11 @@ pub struct Documents {
     closing: Option<usize>,
     shows_options: bool,
     shows_sidebar: bool,
+    finder: GotoAnything,
+    /// The tab shown when the finder opened, shown again when it is cancelled.
+    active_before_finder: usize,
+    /// The tab the finder opened to preview a file; it closes when the selection moves on.
+    preview_tab: Option<usize>,
     status: String,
 }
 
@@ -33,6 +39,7 @@ enum Request {
     SaveAs,
     Close(usize),
     ToggleSidebar,
+    GotoFile,
 }
 
 impl Documents {
@@ -45,6 +52,9 @@ impl Documents {
             closing: None,
             shows_options: true,
             shows_sidebar: true,
+            finder: GotoAnything::default(),
+            active_before_finder: 0,
+            preview_tab: None,
             status: String::new(),
         }
     }
@@ -93,6 +103,10 @@ impl Documents {
         for request in requests {
             self.handle(request, theme_choice);
         }
+        let event = self.explorer.as_ref().and_then(|explorer| self.finder.show(ui, explorer.tree()));
+        if let Some(event) = event {
+            self.goto(event, theme_choice);
+        }
         self.close_dialog(ui.ctx());
         self.update_title(ui.ctx());
 
@@ -121,6 +135,59 @@ impl Documents {
         }
     }
 
+    /// Opens the finder over the folder's files, typed `typed`.
+    pub fn find_file(&mut self, typed: &str) {
+        if self.explorer.is_none() {
+            self.status = "Open a folder to find its files (Ctrl+P)".into();
+            return;
+        }
+        self.active_before_finder = self.active;
+        self.finder.open(typed);
+    }
+
+    fn goto(&mut self, event: GotoEvent, theme_choice: &ThemeChoice) {
+        match event {
+            GotoEvent::Preview { path, line } => {
+                self.close_preview();
+                let was_open = self.tabs.iter().any(|tab| tab.path() == Some(path.as_path()));
+                self.open(&path, theme_choice);
+                if !was_open && self.tabs.get(self.active).and_then(EditorPage::path) == Some(path.as_path()) {
+                    self.preview_tab = Some(self.active);
+                }
+                self.go_to_line(line);
+            }
+            GotoEvent::Open { path, line } => {
+                let previewed = self.preview_tab.and_then(|index| self.tabs.get(index)?.path());
+                if previewed == Some(path.as_path()) {
+                    self.preview_tab = None;
+                } else {
+                    self.close_preview();
+                }
+                self.open(&path, theme_choice);
+                self.go_to_line(line);
+            }
+            GotoEvent::Cancel => {
+                self.close_preview();
+                self.active = self.active_before_finder.min(self.tabs.len().saturating_sub(1));
+            }
+        }
+    }
+
+    fn go_to_line(&mut self, line: Option<usize>) {
+        if let (Some(line), Some(tab)) = (line, self.tabs.get_mut(self.active)) {
+            tab.go_to_line(line);
+        }
+    }
+
+    /// Closes the tab opened for a preview, unless it was edited meanwhile.
+    fn close_preview(&mut self) {
+        if let Some(index) =
+            self.preview_tab.take().filter(|&index| self.tabs.get(index).is_some_and(|tab| !tab.is_dirty()))
+        {
+            self.close(index);
+        }
+    }
+
     fn rescan(&mut self) {
         if let Some(explorer) = &mut self.explorer {
             explorer.rescan();
@@ -141,6 +208,7 @@ impl Documents {
                 ("Save (Ctrl+S)", Request::Save),
                 ("Save as… (Ctrl+Shift+S)", Request::SaveAs),
                 ("Toggle sidebar (Ctrl+B)", Request::ToggleSidebar),
+                ("Go to file… (Ctrl+P)", Request::GotoFile),
             ] {
                 if ui.button(label).clicked() {
                     requests.push(request);
@@ -187,6 +255,7 @@ impl Documents {
             Request::Save => self.save(false),
             Request::SaveAs => self.save(true),
             Request::ToggleSidebar => self.shows_sidebar = !self.shows_sidebar,
+            Request::GotoFile => self.find_file(""),
             Request::Close(index) => match self.tabs.get(index) {
                 Some(tab) if tab.is_dirty() => self.closing = Some(index),
                 Some(_) => self.close(index),
@@ -280,6 +349,7 @@ fn shortcut_requests(ctx: &egui::Context, active: usize) -> Vec<Request> {
             (Key::N, Request::New),
             (Key::W, Request::Close(active)),
             (Key::B, Request::ToggleSidebar),
+            (Key::P, Request::GotoFile),
         ] {
             if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, key)) {
                 requests.push(request);
