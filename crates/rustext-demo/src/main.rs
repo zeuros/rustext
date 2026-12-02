@@ -5,7 +5,8 @@
 //! editor page has tabs, and Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S / Ctrl+W as in Sublime;
 //! `rustext-demo --diff <old> <new>` opens a diff; `--page diff` starts on the diff page;
 //! `--inline` shows the diff inline; `--find <pattern>` opens the find widget; `--goto <typed>`
-//! opens Goto Anything (Ctrl+P) over the folder given;
+//! opens Goto Anything (Ctrl+P) over the folder given; `--find-in-files <pattern>` searches it
+//! (Ctrl+Shift+F);
 //! `--showcase` folds a block, shows whitespace and puts the cursor on a bracket; `--blame`
 //! turns the blame demo on; `--code-lens` the code lens demo; `--bracket-guides` shows the
 //! bracket pair guide of a cursor inside a loop; `--wrap <columns>` wraps lines (diffs too);
@@ -76,6 +77,7 @@ struct Arguments {
     inline: bool,
     find: Option<String>,
     goto: Option<String>,
+    find_in_files: Option<String>,
     showcase: bool,
     blame: bool,
     code_lens: bool,
@@ -95,6 +97,7 @@ fn parse_arguments() -> Arguments {
         inline: false,
         find: None,
         goto: None,
+        find_in_files: None,
         showcase: false,
         blame: false,
         code_lens: false,
@@ -116,6 +119,7 @@ fn parse_arguments() -> Arguments {
             }
             "--find" => arguments.find = raw.next(),
             "--goto" => arguments.goto = raw.next(),
+            "--find-in-files" => arguments.find_in_files = raw.next(),
             "--showcase" => arguments.showcase = true,
             "--blame" => arguments.blame = true,
             "--code-lens" => arguments.code_lens = true,
@@ -210,6 +214,9 @@ fn main() -> eframe::Result {
                     let mut documents = Documents::new(&languages, vec![editor_page], folder);
                     if let Some(typed) = &arguments.goto {
                         documents.find_file(typed);
+                    }
+                    if let Some(pattern) = &arguments.find_in_files {
+                        documents.find_in_files(Some(pattern));
                     }
                     documents
                 },

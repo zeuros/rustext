@@ -1,12 +1,13 @@
 //! The editor page's open documents: a tab per file, opened from and saved to disk, Sublime's
 //! shortcuts (Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+W) and files dropped on the window,
 //! and the opened folder in a sidebar (Ctrl+B), read again on save and when the window is focused;
-//! Ctrl+P finds a file of the folder, previewing each file the selection moves onto.
+//! Ctrl+P finds a file of the folder, previewing each file the selection moves onto;
+//! Ctrl+Shift+F finds text in the folder's files, F4 / Shift+F4 go through the matches.
 
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
-use rustext_egui::{FileExplorer, GotoAnything, GotoEvent, Keymap};
+use rustext_egui::{FileExplorer, FindInFiles, FoundMatch, GotoAnything, GotoEvent, Keymap};
 use rustext_syntax::LanguageRegistry;
 
 use crate::editor_page::EditorPage;
@@ -27,6 +28,8 @@ pub struct Documents {
     active_before_finder: usize,
     /// The tab the finder opened to preview a file; it closes when the selection moves on.
     preview_tab: Option<usize>,
+    find_in_files: FindInFiles,
+    shows_find_in_files: bool,
     status: String,
 }
 
@@ -40,14 +43,17 @@ enum Request {
     Close(usize),
     ToggleSidebar,
     GotoFile,
+    FindInFiles,
+    /// F4, or Shift+F4 (`true`): the next or previous match of Find in Files.
+    StepMatch(bool),
 }
 
 impl Documents {
     pub fn new(languages: &LanguageRegistry, tabs: Vec<EditorPage>, folder: Option<PathBuf>) -> Self {
-        Self {
+        let mut documents = Self {
             tabs,
             active: 0,
-            explorer: folder.as_deref().map(FileExplorer::new),
+            explorer: None,
             languages: languages.clone(),
             closing: None,
             shows_options: true,
@@ -55,8 +61,20 @@ impl Documents {
             finder: GotoAnything::default(),
             active_before_finder: 0,
             preview_tab: None,
+            find_in_files: FindInFiles::default(),
+            shows_find_in_files: false,
             status: String::new(),
+        };
+        if let Some(folder) = folder {
+            documents.open_folder(&folder);
         }
+        documents
+    }
+
+    fn open_folder(&mut self, folder: &Path) {
+        self.explorer = Some(FileExplorer::new(folder));
+        self.shows_sidebar = true;
+        self.rescan();
     }
 
     /// Opens `path` in a new tab, or shows its tab when it is open already.
@@ -77,7 +95,7 @@ impl Documents {
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui, theme_choice: &ThemeChoice, keymap: &Keymap) {
-        let mut requests = shortcut_requests(ui.ctx(), self.active);
+        let mut requests = shortcut_requests(ui.ctx(), self.active, self.find_in_files.has_results());
         let dropped: Vec<PathBuf> = ui.ctx().input(|input| {
             input
                 .raw
@@ -100,6 +118,7 @@ impl Documents {
             });
         });
         self.sidebar(ui, theme_choice);
+        self.find_in_files_panel(ui, theme_choice);
         for request in requests {
             self.handle(request, theme_choice);
         }
@@ -132,6 +151,42 @@ impl Documents {
             .inner;
         if let Some(path) = clicked {
             self.open(&path, theme_choice);
+        }
+    }
+
+    fn find_in_files_panel(&mut self, ui: &mut egui::Ui, theme_choice: &ThemeChoice) {
+        if !self.shows_find_in_files {
+            return;
+        }
+        let clicked = egui::Panel::bottom("find-in-files")
+            .resizable(true)
+            .default_size(220.0)
+            .show(ui, |ui| {
+                if ui.small_button("×").on_hover_text("Close").clicked() {
+                    self.shows_find_in_files = false;
+                }
+                self.find_in_files.show(ui)
+            })
+            .inner;
+        if let Some(found) = clicked {
+            self.show_match(&found, theme_choice);
+        }
+    }
+
+    /// Shows the Find in Files panel, `pattern` in it and searched for when given.
+    pub fn find_in_files(&mut self, pattern: Option<&str>) {
+        if self.explorer.is_none() {
+            self.status = "Open a folder to find in its files (Ctrl+Shift+F)".into();
+            return;
+        }
+        self.shows_find_in_files = true;
+        self.find_in_files.focus(pattern);
+    }
+
+    fn show_match(&mut self, found: &FoundMatch, theme_choice: &ThemeChoice) {
+        self.open(&found.path, theme_choice);
+        if let Some(tab) = self.tabs.get_mut(self.active).filter(|tab| tab.path() == Some(found.path.as_path())) {
+            tab.select_in_line(found.line, found.start_column, found.end_column);
         }
     }
 
@@ -191,6 +246,8 @@ impl Documents {
     fn rescan(&mut self) {
         if let Some(explorer) = &mut self.explorer {
             explorer.rescan();
+            let tree = explorer.tree();
+            self.find_in_files.index(tree.root(), tree.files().map(Path::to_path_buf).collect());
         }
     }
 
@@ -209,6 +266,7 @@ impl Documents {
                 ("Save as… (Ctrl+Shift+S)", Request::SaveAs),
                 ("Toggle sidebar (Ctrl+B)", Request::ToggleSidebar),
                 ("Go to file… (Ctrl+P)", Request::GotoFile),
+                ("Find in files… (Ctrl+Shift+F)", Request::FindInFiles),
             ] {
                 if ui.button(label).clicked() {
                     requests.push(request);
@@ -248,14 +306,20 @@ impl Documents {
             }
             Request::OpenFolder => {
                 if let Some(folder) = self.dialog().pick_folder() {
-                    self.explorer = Some(FileExplorer::new(&folder));
-                    self.shows_sidebar = true;
+                    self.open_folder(&folder);
                 }
             }
             Request::Save => self.save(false),
             Request::SaveAs => self.save(true),
             Request::ToggleSidebar => self.shows_sidebar = !self.shows_sidebar,
             Request::GotoFile => self.find_file(""),
+            Request::FindInFiles => self.find_in_files(None),
+            Request::StepMatch(backwards) => {
+                if let Some(found) = self.find_in_files.step(backwards) {
+                    self.shows_find_in_files = true;
+                    self.show_match(&found, theme_choice);
+                }
+            }
             Request::Close(index) => match self.tabs.get(index) {
                 Some(tab) if tab.is_dirty() => self.closing = Some(index),
                 Some(_) => self.close(index),
@@ -333,8 +397,9 @@ impl Documents {
     }
 }
 
-/// The shortcuts pressed this frame, taken before the editor sees them.
-fn shortcut_requests(ctx: &egui::Context, active: usize) -> Vec<Request> {
+/// The shortcuts pressed this frame, taken before the editor sees them; F4 only when Find in
+/// Files `has_matches`.
+fn shortcut_requests(ctx: &egui::Context, active: usize, has_matches: bool) -> Vec<Request> {
     use egui::{Key, KeyboardShortcut, Modifiers};
     let command_shift = Modifiers::COMMAND | Modifiers::SHIFT;
     ctx.input_mut(|input| {
@@ -342,6 +407,17 @@ fn shortcut_requests(ctx: &egui::Context, active: usize) -> Vec<Request> {
         // Ctrl+Shift+S first: Ctrl+S would match it too.
         if input.consume_shortcut(&KeyboardShortcut::new(command_shift, Key::S)) {
             requests.push(Request::SaveAs);
+        }
+        if input.consume_shortcut(&KeyboardShortcut::new(command_shift, Key::F)) {
+            requests.push(Request::FindInFiles);
+        }
+        if has_matches {
+            if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::SHIFT, Key::F4)) {
+                requests.push(Request::StepMatch(true));
+            }
+            if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::NONE, Key::F4)) {
+                requests.push(Request::StepMatch(false));
+            }
         }
         for (key, request) in [
             (Key::S, Request::Save),

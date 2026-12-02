@@ -190,6 +190,18 @@ impl EditorPage {
         self.view.reveal_cursor();
     }
 
+    /// Selects columns `start_column..end_column` of `line` (clamped) and scrolls to them.
+    pub fn select_in_line(&mut self, line: usize, start_column: usize, end_column: usize) {
+        let text = self.state.text();
+        let line = line.min(text.line_count().saturating_sub(1));
+        let (line_start, line_end) = (text.line_start(line), text.line_content_end(line));
+        let anchor = (line_start + start_column).min(line_end);
+        let head = (line_start + end_column).min(line_end);
+        let selection = rustext_core::Selections::single(rustext_core::Selection::new(anchor, head));
+        self.state.execute(rustext_core::Command::SetSelections(selection));
+        self.view.reveal_cursor();
+    }
+
     /// Writes the text to its path; the document is clean afterwards.
     pub fn save(&mut self) -> std::io::Result<()> {
         let path = self.path.clone().ok_or_else(|| std::io::Error::other("the document has no path"))?;

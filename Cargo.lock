@@ -3105,6 +3105,8 @@ version = "0.1.0"
 dependencies = [
  "ignore",
  "nucleo-matcher",
+ "regex",
+ "regex-syntax",
  "tempfile",
 ]
 
