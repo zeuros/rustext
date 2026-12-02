@@ -1,7 +1,8 @@
 //! The rustext playground: the editor and the diff editor with their options on the side, like
 //! Monaco's playground.
 //!
-//! `rustext-demo [file|folder]` opens a file (a sample when none is given) or a folder; the
+//! `rustext-demo [file|folder]` opens a file or a folder; without one, the last session comes
+//! back (the folder, the file tabs with their selections, folds and scroll), or a sample; the
 //! editor page has tabs, and Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S / Ctrl+W as in Sublime;
 //! `rustext-demo --diff <old> <new>` opens a diff; `--page diff` starts on the diff page;
 //! `--inline` shows the diff inline; `--find <pattern>` opens the find widget; `--goto <typed>`
@@ -67,6 +68,10 @@ impl eframe::App for Playground {
             Page::Diff => self.diff_page.show(ui, &self.theme_choice, &self.keymap),
             Page::Merge => self.merge_page.show(ui, &self.theme_choice, &self.keymap),
         }
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        storage.set_string(documents::STORAGE_KEY, self.documents.session().to_text());
     }
 }
 
@@ -212,7 +217,16 @@ fn main() -> eframe::Result {
                     if let Some(path) = arguments.file.as_ref().filter(|_| folder.is_none()) {
                         editor_page.set_path(std::path::PathBuf::from(path));
                     }
-                    let mut documents = Documents::new(&languages, vec![editor_page], folder);
+                    let saved = creation_context
+                        .storage
+                        .filter(|_| arguments.file.is_none())
+                        .and_then(|storage| storage.get_string(documents::STORAGE_KEY))
+                        .and_then(|text| rustext_workspace::Session::parse(&text))
+                        .filter(|session| session.folder.is_some() || !session.tabs.is_empty());
+                    let mut documents = match saved {
+                        Some(session) => Documents::restored(&languages, &theme_choice, &session),
+                        None => Documents::new(&languages, vec![editor_page], folder),
+                    };
                     if let Some(typed) = &arguments.goto {
                         documents.find_file(typed);
                     }

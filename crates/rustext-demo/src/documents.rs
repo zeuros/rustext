@@ -18,6 +18,9 @@ use crate::editor_page::EditorPage;
 use crate::shortcuts::{Request, ShortcutState, shortcut_requests};
 use crate::theme_choice::ThemeChoice;
 
+mod session;
+pub use session::STORAGE_KEY;
+
 pub struct Documents {
     pub tabs: Vec<EditorPage>,
     pub active: usize,

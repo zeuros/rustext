@@ -21,6 +21,15 @@ struct Fixture {
 }
 
 fn harness(folding_strategy: FoldingStrategy) -> Harness<'static, Fixture> {
+    harness_folded_before_parsing(folding_strategy, &[])
+}
+
+/// The editor with `folded_header_lines` folded before the text is parsed: the parse is waited
+/// for only when nothing is folded.
+fn harness_folded_before_parsing(
+    folding_strategy: FoldingStrategy,
+    folded_header_lines: &[usize],
+) -> Harness<'static, Fixture> {
     let languages = LanguageRegistry::new();
     let mut state = EditorState::new(JSON);
     state.execute(Command::SetSelections(Selections::cursor(state.text().line_start(1))));
@@ -32,7 +41,12 @@ fn harness(folding_strategy: FoldingStrategy) -> Harness<'static, Fixture> {
         keymap: Keymap::vscode(),
         highlighter: SyntaxHighlighter::new(&languages, languages.detect("a.json", ""), SyntaxTheme::dark_modern()),
     };
-    fixture.highlighter.wait_until_parsed(fixture.state.text());
+    for &header_line in folded_header_lines {
+        fixture.view.folds.fold_line(header_line);
+    }
+    if folded_header_lines.is_empty() {
+        fixture.highlighter.wait_until_parsed(fixture.state.text());
+    }
     let mut harness = Harness::builder().with_size(Vec2::new(600.0, 300.0)).build_ui_state(
         |ui, fixture: &mut Fixture| {
             let response = CodeEditor::new(
@@ -92,4 +106,15 @@ fn the_indentation_strategy_ignores_the_syntax_tree() {
     fold_at_cursor(&mut harness);
 
     assert!(harness.state().view.folds.folded_header_lines().is_empty());
+}
+
+#[test]
+fn a_fold_made_before_the_text_is_parsed_waits_for_the_syntax_tree() {
+    let mut harness = harness_folded_before_parsing(FoldingStrategy::Auto, &[1]);
+
+    let fixture = harness.state_mut();
+    fixture.highlighter.wait_until_parsed(fixture.state.text());
+    harness.run();
+
+    assert_eq!(harness.state().view.folds.folded_header_lines(), vec![1]);
 }

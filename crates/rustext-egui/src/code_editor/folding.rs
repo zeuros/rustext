@@ -142,12 +142,13 @@ impl CodeEditor<'_> {
     }
 
     /// The folded ranges: untouched blocks as they are, touched ones computed again (and
-    /// dropped when their header no longer starts a fold).
+    /// dropped when their header no longer starts a fold, once the syntax tree is parsed).
     fn folded_ranges(&mut self) -> Vec<FoldRange> {
         let text = self.state.text().clone();
         let indentation = self.state.config.indentation;
         let strategy = self.config.folding_strategy;
         let styler = &mut self.styler;
+        let is_parsing = styler.as_deref().is_some_and(|styler| styler.folds_by_syntax() && styler.is_catching_up());
         let mut range_at = |line: usize| fold_range_of(styler.as_deref_mut(), strategy, &text, &indentation, line);
         let mut ranges = Vec::with_capacity(self.view.folds.blocks.len());
         self.view.folds.blocks.retain_mut(|block| {
@@ -167,7 +168,7 @@ impl CodeEditor<'_> {
                     ranges.push(range);
                     true
                 }
-                None => false,
+                None => is_parsing,
             }
         });
         ranges

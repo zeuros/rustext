@@ -12,6 +12,8 @@ use rustext_syntax::{LanguageRegistry, SyntaxHighlighter};
 
 use crate::theme_choice::ThemeChoice;
 
+mod session;
+
 pub struct EditorPage {
     state: EditorState,
     view: EditorView,

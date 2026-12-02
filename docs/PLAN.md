@@ -124,7 +124,9 @@ Pure logic in a new egui-free crate `rustext-workspace`; widgets in `rustext-egu
   F12 without a language server: one definition opens, several are listed; Ctrl+Shift+R and
   `@name` in Ctrl+P rank the folder's definitions). By name only, from files on disk; Ctrl+click
   still needs a language server
-- [ ] Sessions (folder, tabs, selections, folds, scroll, through eframe persistence)
+- [x] Sessions (folder, sidebar, file tabs with selections, folds and scroll, through eframe
+  persistence; restored when the playground starts without a file). Untitled tabs and unsaved
+  edits are not kept
 - [ ] Build command, Ctrl+Shift+B (rustc, gcc/clang, tsc, Python output parsed into problems,
   shown as diagnostics, F4 between them)
 
@@ -163,10 +165,12 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M15 in order (sessions next), then M16. `playground.yml` not yet run on GitHub. One commit per item, with tests and docs; stop
+**Next**: M15 in order (build command next), then M16. `playground.yml` not yet run on GitHub. One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- Sessions: `rustext_workspace::Session` (a versioned text format) saved by eframe; folds made
+  before the syntax tree is parsed are kept until it is (they were dropped on the first frame).
 - Sidebar explorer: `rustext_workspace::FileTree` (scan with `ignore`, `.gitignore` honored
   without Git, folders first) and `rustext_egui::FileExplorer`; the playground's Ctrl+B, rescans
   on save and window focus. Tabs, open/save and dropped files in the playground (M14).
