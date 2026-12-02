@@ -3,10 +3,12 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use rustext_core::Text;
 use rustext_core::config::LanguageConfiguration;
+use rustext_core::services::DocumentSymbol;
 use syntect::parsing::{SyntaxReference, SyntaxSet};
 
-use crate::tree::Grammar;
+use crate::tree::{Grammar, definitions_in};
 
 /// A language: its grammar and its editing configuration.
 #[derive(Clone, Debug)]
@@ -68,6 +70,13 @@ impl LanguageRegistry {
         names.sort_unstable_by_key(|name| name.to_lowercase());
         names.dedup();
         names
+    }
+
+    /// The definitions `text`, the content of the file `file_name`, holds: its language's tags
+    /// query run on a parse made now. Empty when no grammar with a tags query is bundled for it.
+    pub fn definitions(&self, file_name: &str, text: &Text) -> Vec<DocumentSymbol> {
+        let language = self.detect(file_name, &text.line_content(0));
+        self.grammar(&language.name).map(|grammar| definitions_in(&grammar, text)).unwrap_or_default()
     }
 
     /// The tree-sitter grammar of `language_name`, compiled on first use (a few milliseconds);
@@ -188,5 +197,31 @@ mod tests {
         let typescript = registry.detect("a.ts", "").configuration;
         assert_eq!((typescript.string_quotes.contains(&'\''), typescript.char_quote), (true, None));
         assert!(registry.detect("notes.unknown-extension", "").configuration.string_quotes.is_empty());
+    }
+
+    #[test]
+    fn a_file_not_open_gives_its_definitions() {
+        let registry = LanguageRegistry::new();
+
+        let definitions = registry.definitions("lib.rs", &Text::new("struct Point;\nfn length() {}\n"));
+
+        let names: Vec<&str> = definitions.iter().map(|symbol| symbol.name.as_str()).collect();
+        assert_eq!(names, ["Point", "length"]);
+    }
+
+    #[test]
+    fn a_name_two_tags_patterns_match_is_one_definition() {
+        let registry = LanguageRegistry::new();
+
+        let definitions = registry.definitions("lib.rs", &Text::new("impl Point {\n    fn length(&self) {}\n}\n"));
+
+        assert_eq!(definitions.iter().filter(|symbol| symbol.name == "length").count(), 1);
+    }
+
+    #[test]
+    fn a_language_without_tags_gives_no_definitions() {
+        let registry = LanguageRegistry::new();
+
+        assert!(registry.definitions("notes.txt", &Text::new("fn main() {}")).is_empty());
     }
 }

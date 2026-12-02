@@ -28,6 +28,7 @@ mod parser;
 
 use grammar::*;
 pub use grammar::{Grammar, TREE_SITTER_LANGUAGES};
+pub(crate) use nodes::definitions_in;
 use nodes::*;
 use parser::*;
 

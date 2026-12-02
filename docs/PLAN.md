@@ -120,8 +120,10 @@ Pure logic in a new egui-free crate `rustext-workspace`; widgets in `rustext-egu
 - [x] Indexed find in files, Ctrl+Shift+F (background trigram index narrows the files, the regex
   runs on those only; results grouped by file; F4 / Shift+F4). Searches files on disk: unsaved
   edits are not seen yet
-- [ ] Go to definition across files (symbol index from tree-sitter tags; F12 without a language
-  server; Ctrl+Shift+R; the finder's `@symbol` suffix over that index)
+- [x] Go to definition across files (symbol index from tree-sitter tags, built in the background;
+  F12 without a language server: one definition opens, several are listed; Ctrl+Shift+R and
+  `@name` in Ctrl+P rank the folder's definitions). By name only, from files on disk; Ctrl+click
+  still needs a language server
 - [ ] Sessions (folder, tabs, selections, folds, scroll, through eframe persistence)
 - [ ] Build command, Ctrl+Shift+B (rustc, gcc/clang, tsc, Python output parsed into problems,
   shown as diagnostics, F4 between them)
@@ -161,7 +163,7 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M15 in order (go to definition next), then M16. `playground.yml` not yet run on GitHub. One commit per item, with tests and docs; stop
+**Next**: M15 in order (sessions next), then M16. `playground.yml` not yet run on GitHub. One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):

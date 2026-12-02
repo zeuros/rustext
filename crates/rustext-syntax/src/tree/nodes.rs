@@ -259,6 +259,22 @@ pub(super) fn tagged_symbols(tags: &Query, tree: &Tree, text: &Text) -> Vec<Docu
     symbols
 }
 
+/// The definitions the tags query of `grammar` finds in `text`, parsed here and now: for files
+/// that are not open, as a folder's symbol index reads them.
+pub(crate) fn definitions_in(grammar: &Grammar, text: &Text) -> Vec<DocumentSymbol> {
+    let Some(tags) = &grammar.tags else { return Vec::new() };
+    let mut parser = Parser::new();
+    if parser.set_language(&grammar.language).is_err() {
+        return Vec::new();
+    }
+    let Some(tree) = parser.parse(text.to_string(), None) else { return Vec::new() };
+    let mut symbols = tagged_symbols(tags, &tree, text);
+    // A name two patterns match (a Rust `fn` as function and method) is listed once.
+    symbols.sort_by_key(|symbol| symbol.range.start);
+    symbols.dedup_by(|second, first| first.range == second.range);
+    symbols
+}
+
 /// Looks at the nodes of `tree` starting on `line`, token by token (so `} else {` starts the
 /// `else`); of those that fold (`folds_from_its_first_line`), the one ending last gives the
 /// range, its last line kept visible when it only closes (`}`, `end`, `</div>`).

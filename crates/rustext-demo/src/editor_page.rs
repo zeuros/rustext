@@ -31,6 +31,8 @@ pub struct EditorPage {
     code_lenses: (Vec<CodeLens>, Option<u64>),
     /// Word completions, or a language server when the playground was started with `--lsp`.
     services: Box<dyn rustext_core::services::LanguageServices>,
+    /// The program of the language server answering, when one runs.
+    language_server: Option<String>,
 }
 
 impl EditorPage {
@@ -51,10 +53,23 @@ impl EditorPage {
         ) {
             Ok(services) => {
                 self.services = Box::new(services);
+                self.language_server = Some(program.to_string());
                 self.last_action = format!("language server: {program}");
             }
             Err(error) => self.last_action = format!("language server {program} failed: {error}"),
         }
+    }
+
+    pub fn has_language_server(&self) -> bool {
+        self.language_server.is_some()
+    }
+
+    /// The word the primary cursor touches.
+    pub fn word_at_cursor(&self) -> Option<String> {
+        let text = self.state.text();
+        let head = self.state.selections().primary().head;
+        let (start, end) = rustext_core::cursors::word_range_at(text, &self.state.config, head)?;
+        Some(text.slice(start, end))
     }
 
     pub fn show_minimap(&mut self) {
@@ -157,6 +172,7 @@ impl EditorPage {
             shows_code_lenses: false,
             code_lenses: (Vec::new(), None),
             services: Box::new(rustext_core::services::WordCompletions::default()),
+            language_server: None,
         }
     }
 

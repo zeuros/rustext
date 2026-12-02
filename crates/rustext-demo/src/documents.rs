@@ -2,15 +2,20 @@
 //! shortcuts (Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+W) and files dropped on the window,
 //! and the opened folder in a sidebar (Ctrl+B), read again on save and when the window is focused;
 //! Ctrl+P finds a file of the folder, previewing each file the selection moves onto;
-//! Ctrl+Shift+F finds text in the folder's files, F4 / Shift+F4 go through the matches.
+//! Ctrl+Shift+F finds text in the folder's files, F4 / Shift+F4 go through the matches;
+//! the folder's definitions are indexed in the background for F12 (when no language server
+//! runs) and Ctrl+Shift+R.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui;
 use rustext_egui::{FileExplorer, FindInFiles, FoundMatch, GotoAnything, GotoEvent, Keymap};
 use rustext_syntax::LanguageRegistry;
+use rustext_workspace::SymbolIndex;
 
 use crate::editor_page::EditorPage;
+use crate::shortcuts::{Request, ShortcutState, shortcut_requests};
 use crate::theme_choice::ThemeChoice;
 
 pub struct Documents {
@@ -30,22 +35,10 @@ pub struct Documents {
     preview_tab: Option<usize>,
     find_in_files: FindInFiles,
     shows_find_in_files: bool,
+    symbols: SymbolIndex,
+    /// The symbol index being built, replacing `symbols` when it arrives.
+    symbols_building: Option<Receiver<SymbolIndex>>,
     status: String,
-}
-
-/// What a tab-bar or shortcut asks for.
-enum Request {
-    New,
-    Open,
-    OpenFolder,
-    Save,
-    SaveAs,
-    Close(usize),
-    ToggleSidebar,
-    GotoFile,
-    FindInFiles,
-    /// F4, or Shift+F4 (`true`): the next or previous match of Find in Files.
-    StepMatch(bool),
 }
 
 impl Documents {
@@ -63,6 +56,8 @@ impl Documents {
             preview_tab: None,
             find_in_files: FindInFiles::default(),
             shows_find_in_files: false,
+            symbols: SymbolIndex::default(),
+            symbols_building: None,
             status: String::new(),
         };
         if let Some(folder) = folder {
@@ -95,7 +90,16 @@ impl Documents {
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui, theme_choice: &ThemeChoice, keymap: &Keymap) {
-        let mut requests = shortcut_requests(ui.ctx(), self.active, self.find_in_files.has_results());
+        self.receive_symbols(std::time::Duration::ZERO);
+        if self.symbols_building.is_some() {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        let shortcut_state = ShortcutState {
+            active: self.active,
+            has_matches: self.find_in_files.has_results(),
+            defines_without_server: self.tabs.get(self.active).is_some_and(|tab| !tab.has_language_server()),
+        };
+        let mut requests = shortcut_requests(ui.ctx(), &shortcut_state);
         let dropped: Vec<PathBuf> = ui.ctx().input(|input| {
             input
                 .raw
@@ -122,7 +126,7 @@ impl Documents {
         for request in requests {
             self.handle(request, theme_choice);
         }
-        let event = self.explorer.as_ref().and_then(|explorer| self.finder.show(ui, explorer.tree()));
+        let event = self.explorer.as_ref().and_then(|explorer| self.finder.show(ui, explorer.tree(), &self.symbols));
         if let Some(event) = event {
             self.goto(event, theme_choice);
         }
@@ -190,14 +194,47 @@ impl Documents {
         }
     }
 
-    /// Opens the finder over the folder's files, typed `typed`.
+    /// Takes the symbol index being built, if it is ready within `wait`.
+    fn receive_symbols(&mut self, wait: std::time::Duration) {
+        if let Some(symbols) = self.symbols_building.as_ref().and_then(|building| building.recv_timeout(wait).ok()) {
+            self.symbols = symbols;
+            self.symbols_building = None;
+        }
+    }
+
+    /// Opens the finder over the folder's files, typed `typed`; `@` lists its definitions,
+    /// waiting a little for the index when it is being built.
     pub fn find_file(&mut self, typed: &str) {
         if self.explorer.is_none() {
             self.status = "Open a folder to find its files (Ctrl+P)".into();
             return;
         }
+        if typed.starts_with('@') {
+            self.receive_symbols(std::time::Duration::from_secs(2));
+        }
         self.active_before_finder = self.active;
         self.finder.open(typed);
+    }
+
+    /// Goes to the folder's definition of the word at the cursor; lists them when there are several.
+    fn go_to_definition(&mut self, theme_choice: &ThemeChoice) {
+        let Some(word) = self.tabs.get(self.active).and_then(EditorPage::word_at_cursor) else { return };
+        let found: Vec<(PathBuf, rustext_core::Range)> = self
+            .symbols
+            .definitions_of(&word)
+            .iter()
+            .map(|definition| (definition.path.clone(), definition.range))
+            .collect();
+        match found.as_slice() {
+            [] => self.status = format!("No definition of {word} in the folder"),
+            [(path, range)] => {
+                self.open(path, theme_choice);
+                if let Some(tab) = self.tabs.get_mut(self.active).filter(|tab| tab.path() == Some(path.as_path())) {
+                    tab.select_in_line(range.start.line, range.start.column, range.end.column);
+                }
+            }
+            _ => self.find_file(&format!("@{word}")),
+        }
     }
 
     fn goto(&mut self, event: GotoEvent, theme_choice: &ThemeChoice) {
@@ -247,7 +284,12 @@ impl Documents {
         if let Some(explorer) = &mut self.explorer {
             explorer.rescan();
             let tree = explorer.tree();
-            self.find_in_files.index(tree.root(), tree.files().map(Path::to_path_buf).collect());
+            let files: Vec<PathBuf> = tree.files().map(Path::to_path_buf).collect();
+            self.find_in_files.index(tree.root(), files.clone());
+            let (sender, receiver) = channel();
+            let languages = self.languages.clone();
+            std::thread::spawn(move || sender.send(SymbolIndex::build(&languages, files)));
+            self.symbols_building = Some(receiver);
         }
     }
 
@@ -267,6 +309,7 @@ impl Documents {
                 ("Toggle sidebar (Ctrl+B)", Request::ToggleSidebar),
                 ("Go to file… (Ctrl+P)", Request::GotoFile),
                 ("Find in files… (Ctrl+Shift+F)", Request::FindInFiles),
+                ("Go to symbol in folder… (Ctrl+Shift+R)", Request::GotoSymbol),
             ] {
                 if ui.button(label).clicked() {
                     requests.push(request);
@@ -314,6 +357,8 @@ impl Documents {
             Request::ToggleSidebar => self.shows_sidebar = !self.shows_sidebar,
             Request::GotoFile => self.find_file(""),
             Request::FindInFiles => self.find_in_files(None),
+            Request::GotoSymbol => self.find_file("@"),
+            Request::GoToDefinition => self.go_to_definition(theme_choice),
             Request::StepMatch(backwards) => {
                 if let Some(found) = self.find_in_files.step(backwards) {
                     self.shows_find_in_files = true;
@@ -395,44 +440,6 @@ impl Documents {
             .join(" — ");
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
     }
-}
-
-/// The shortcuts pressed this frame, taken before the editor sees them; F4 only when Find in
-/// Files `has_matches`.
-fn shortcut_requests(ctx: &egui::Context, active: usize, has_matches: bool) -> Vec<Request> {
-    use egui::{Key, KeyboardShortcut, Modifiers};
-    let command_shift = Modifiers::COMMAND | Modifiers::SHIFT;
-    ctx.input_mut(|input| {
-        let mut requests = Vec::new();
-        // Ctrl+Shift+S first: Ctrl+S would match it too.
-        if input.consume_shortcut(&KeyboardShortcut::new(command_shift, Key::S)) {
-            requests.push(Request::SaveAs);
-        }
-        if input.consume_shortcut(&KeyboardShortcut::new(command_shift, Key::F)) {
-            requests.push(Request::FindInFiles);
-        }
-        if has_matches {
-            if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::SHIFT, Key::F4)) {
-                requests.push(Request::StepMatch(true));
-            }
-            if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::NONE, Key::F4)) {
-                requests.push(Request::StepMatch(false));
-            }
-        }
-        for (key, request) in [
-            (Key::S, Request::Save),
-            (Key::O, Request::Open),
-            (Key::N, Request::New),
-            (Key::W, Request::Close(active)),
-            (Key::B, Request::ToggleSidebar),
-            (Key::P, Request::GotoFile),
-        ] {
-            if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, key)) {
-                requests.push(request);
-            }
-        }
-        requests
-    })
 }
 
 /// The tab shown after closing tab `closed` of the tabs `active` was among, `remaining` left:

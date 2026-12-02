@@ -17,6 +17,7 @@ mod diff_page;
 mod documents;
 mod editor_page;
 mod merge_page;
+mod shortcuts;
 mod theme_choice;
 
 use eframe::egui;

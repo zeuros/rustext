@@ -12,6 +12,8 @@ ignore.workspace = true
 nucleo-matcher.workspace = true
 regex.workspace = true
 regex-syntax.workspace = true
+rustext-core.workspace = true
+rustext-syntax.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

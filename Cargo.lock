@@ -3039,6 +3039,7 @@ dependencies = [
  "rustext-egui",
  "rustext-lsp",
  "rustext-syntax",
+ "rustext-workspace",
 ]
 
 [[package]]
@@ -3107,6 +3108,8 @@ dependencies = [
  "nucleo-matcher",
  "regex",
  "regex-syntax",
+ "rustext-core",
+ "rustext-syntax",
  "tempfile",
 ]
 
