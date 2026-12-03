@@ -4,7 +4,7 @@
 //! Ctrl+P finds a file of the folder, previewing each file the selection moves onto;
 //! Ctrl+Shift+F finds text in the folder's files, F4 / Shift+F4 go through the matches;
 //! the folder's definitions are indexed in the background for F12 (when no language server
-//! runs) and Ctrl+Shift+R.
+//! runs) and Ctrl+Shift+R; Ctrl+Shift+B builds, F4 / Shift+F4 go through the problems.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
@@ -18,6 +18,7 @@ use crate::editor_page::EditorPage;
 use crate::shortcuts::{Request, ShortcutState, shortcut_requests};
 use crate::theme_choice::ThemeChoice;
 
+mod build;
 mod session;
 pub use session::STORAGE_KEY;
 
@@ -41,6 +42,7 @@ pub struct Documents {
     symbols: SymbolIndex,
     /// The symbol index being built, replacing `symbols` when it arrives.
     symbols_building: Option<Receiver<SymbolIndex>>,
+    build: build::Build,
     status: String,
 }
 
@@ -61,6 +63,7 @@ impl Documents {
             shows_find_in_files: false,
             symbols: SymbolIndex::default(),
             symbols_building: None,
+            build: build::Build::default(),
             status: String::new(),
         };
         if let Some(folder) = folder {
@@ -87,6 +90,7 @@ impl Documents {
                 tab.set_path(path.to_path_buf());
                 self.tabs.push(tab);
                 self.active = self.tabs.len() - 1;
+                self.show_problems_in_active_tab();
             }
             Err(error) => self.status = format!("Cannot open {}: {error}", path.display()),
         }
@@ -94,12 +98,13 @@ impl Documents {
 
     pub fn show(&mut self, ui: &mut egui::Ui, theme_choice: &ThemeChoice, keymap: &Keymap) {
         self.receive_symbols(std::time::Duration::ZERO);
-        if self.symbols_building.is_some() {
+        let builds = self.receive_build(std::time::Duration::ZERO);
+        if self.symbols_building.is_some() || builds {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
         }
         let shortcut_state = ShortcutState {
             active: self.active,
-            has_matches: self.find_in_files.has_results(),
+            has_matches: self.find_in_files.has_results() || self.build.steps_problems(),
             defines_without_server: self.tabs.get(self.active).is_some_and(|tab| !tab.has_language_server()),
         };
         let mut requests = shortcut_requests(ui.ctx(), &shortcut_state);
@@ -125,6 +130,7 @@ impl Documents {
             });
         });
         self.sidebar(ui, theme_choice);
+        self.build_panel(ui, theme_choice);
         self.find_in_files_panel(ui, theme_choice);
         for request in requests {
             self.handle(request, theme_choice);
@@ -187,6 +193,7 @@ impl Documents {
             return;
         }
         self.shows_find_in_files = true;
+        self.build.shows_panel = false;
         self.find_in_files.focus(pattern);
     }
 
@@ -313,6 +320,7 @@ impl Documents {
                 ("Go to file… (Ctrl+P)", Request::GotoFile),
                 ("Find in files… (Ctrl+Shift+F)", Request::FindInFiles),
                 ("Go to symbol in folder… (Ctrl+Shift+R)", Request::GotoSymbol),
+                ("Build (Ctrl+Shift+B)", Request::Build),
             ] {
                 if ui.button(label).clicked() {
                     requests.push(request);
@@ -362,6 +370,8 @@ impl Documents {
             Request::FindInFiles => self.find_in_files(None),
             Request::GotoSymbol => self.find_file("@"),
             Request::GoToDefinition => self.go_to_definition(theme_choice),
+            Request::Build => self.build(),
+            Request::StepMatch(backwards) if self.build.steps_problems() => self.step_problem(backwards, theme_choice),
             Request::StepMatch(backwards) => {
                 if let Some(found) = self.find_in_files.step(backwards) {
                     self.shows_find_in_files = true;

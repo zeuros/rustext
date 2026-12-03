@@ -12,6 +12,7 @@ use rustext_syntax::{LanguageRegistry, SyntaxHighlighter};
 
 use crate::theme_choice::ThemeChoice;
 
+mod problems;
 mod session;
 
 pub struct EditorPage {
@@ -35,6 +36,8 @@ pub struct EditorPage {
     services: Box<dyn rustext_core::services::LanguageServices>,
     /// The program of the language server answering, when one runs.
     language_server: Option<String>,
+    /// The last build's problems in this tab's file.
+    problems: Vec<rustext_workspace::Problem>,
 }
 
 impl EditorPage {
@@ -175,6 +178,7 @@ impl EditorPage {
             code_lenses: (Vec::new(), None),
             services: Box::new(rustext_core::services::WordCompletions::default()),
             language_server: None,
+            problems: Vec::new(),
         }
     }
 
@@ -307,14 +311,14 @@ impl EditorPage {
         self.code_lenses = (lenses, Some(revision));
     }
 
-    /// Decorations of the demos: diagnostics on a few words, blame shading and glyphs.
+    /// The last build's problems, then the demos' decorations: diagnostics on a few words, blame shading and glyphs.
     fn demo_decorations(&self, theme: &rustext_egui::EditorTheme) -> Vec<rustext_core::decoration::Decoration> {
         use rustext_core::decoration::{Decoration, DecorationKind};
         use rustext_core::find::{SearchQuery, find_matches};
         use rustext_egui::{Severity, diagnostic};
 
         let text = self.state.text();
-        let mut decorations = Vec::new();
+        let mut decorations = self.problem_decorations(theme);
         if self.shows_diagnostics {
             let examples = [
                 ("HashMap::new()", Severity::Warning, "consider `HashMap::with_capacity` when the size is known"),

@@ -13,7 +13,9 @@ pub enum Request {
     ToggleSidebar,
     GotoFile,
     FindInFiles,
-    /// F4, or Shift+F4 (`true`): the next or previous match of Find in Files.
+    /// Ctrl+Shift+B: the folder's or the active file's build.
+    Build,
+    /// F4, or Shift+F4 (`true`): the next or previous build problem, or match of Find in Files.
     StepMatch(bool),
     /// Ctrl+Shift+R: the finder over the folder's definitions.
     GotoSymbol,
@@ -24,7 +26,7 @@ pub enum Request {
 /// What decides which shortcuts are taken.
 pub struct ShortcutState {
     pub active: usize,
-    /// Find in Files has matches: F4 / Shift+F4 go through them.
+    /// Find in Files or the build has matches: F4 / Shift+F4 go through them.
     pub has_matches: bool,
     /// No language server answers F12 in the active tab: the folder's symbol index does.
     pub defines_without_server: bool,
@@ -42,6 +44,9 @@ pub fn shortcut_requests(ctx: &egui::Context, state: &ShortcutState) -> Vec<Requ
         }
         if input.consume_shortcut(&KeyboardShortcut::new(command_shift, Key::F)) {
             requests.push(Request::FindInFiles);
+        }
+        if input.consume_shortcut(&KeyboardShortcut::new(command_shift, Key::B)) {
+            requests.push(Request::Build);
         }
         if input.consume_shortcut(&KeyboardShortcut::new(command_shift, Key::R)) {
             requests.push(Request::GotoSymbol);

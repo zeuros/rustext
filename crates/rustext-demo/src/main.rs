@@ -7,7 +7,7 @@
 //! `rustext-demo --diff <old> <new>` opens a diff; `--page diff` starts on the diff page;
 //! `--inline` shows the diff inline; `--find <pattern>` opens the find widget; `--goto <typed>`
 //! opens Goto Anything (Ctrl+P) over the folder given; `--find-in-files <pattern>` searches it
-//! (Ctrl+Shift+F);
+//! (Ctrl+Shift+F); `--build` runs its build (Ctrl+Shift+B), waiting for its end, and goes to its first problem;
 //! `--showcase` folds a block, shows whitespace and puts the cursor on a bracket; `--blame`
 //! turns the blame demo on; `--code-lens` the code lens demo; `--bracket-guides` shows the
 //! bracket pair guide of a cursor inside a loop; `--wrap <columns>` wraps lines (diffs too);
@@ -84,6 +84,7 @@ struct Arguments {
     find: Option<String>,
     goto: Option<String>,
     find_in_files: Option<String>,
+    build: bool,
     showcase: bool,
     blame: bool,
     code_lens: bool,
@@ -104,6 +105,7 @@ fn parse_arguments() -> Arguments {
         find: None,
         goto: None,
         find_in_files: None,
+        build: false,
         showcase: false,
         blame: false,
         code_lens: false,
@@ -126,6 +128,7 @@ fn parse_arguments() -> Arguments {
             "--find" => arguments.find = raw.next(),
             "--goto" => arguments.goto = raw.next(),
             "--find-in-files" => arguments.find_in_files = raw.next(),
+            "--build" => arguments.build = true,
             "--showcase" => arguments.showcase = true,
             "--blame" => arguments.blame = true,
             "--code-lens" => arguments.code_lens = true,
@@ -232,6 +235,11 @@ fn main() -> eframe::Result {
                     }
                     if let Some(pattern) = &arguments.find_in_files {
                         documents.find_in_files(Some(pattern));
+                    }
+                    if arguments.build {
+                        documents.build();
+                        documents.receive_build(std::time::Duration::from_secs(120));
+                        documents.step_problem(false, &theme_choice);
                     }
                     documents
                 },

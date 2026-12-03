@@ -127,8 +127,9 @@ Pure logic in a new egui-free crate `rustext-workspace`; widgets in `rustext-egu
 - [x] Sessions (folder, sidebar, file tabs with selections, folds and scroll, through eframe
   persistence; restored when the playground starts without a file). Untitled tabs and unsaved
   edits are not kept
-- [ ] Build command, Ctrl+Shift+B (rustc, gcc/clang, tsc, Python output parsed into problems,
-  shown as diagnostics, F4 between them)
+- [x] Build command, Ctrl+Shift+B (rustc, gcc/clang, tsc, Python output parsed into problems,
+  shown as diagnostics, F4 between them). The command comes from the folder's Cargo.toml,
+  tsconfig.json or Makefile, else from the active file's extension; not configurable yet
 
 ## M16. GitCraft fit
 In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requirements`).
@@ -165,10 +166,13 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M15 in order (build command next), then M16. `playground.yml` not yet run on GitHub. One commit per item, with tests and docs; stop
+**Next**: M16 in order (P0 first: `rustext-egui` with `egui` default features off). `playground.yml` not yet run on GitHub. One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- Build (M15 done): `rustext_workspace::build` picks the command and reads problems from rustc,
+  gcc/clang, tsc and Python output; the playground runs it in the background, lists the problems
+  in a bottom panel, underlines them in their tabs, F4 / Shift+F4 go through them (`--build`).
 - Sessions: `rustext_workspace::Session` (a versioned text format) saved by eframe; folds made
   before the syntax tree is parsed are kept until it is (they were dropped on the first frame).
 - Sidebar explorer: `rustext_workspace::FileTree` (scan with `ignore`, `.gitignore` honored
