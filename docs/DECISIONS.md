@@ -616,6 +616,23 @@ those hunks, or the line numbers it sends to `git apply` stop matching what the 
   before Git's diff came back, or an edit not diffed yet) doesn't panic.
 - Ignore-whitespace diffs are then Git's (`-w`), not `DiffOptions::ignore_trim_whitespace`.
 
+## D41. Git's unified diff read as a `LineDiff`
+
+`rustext_diff::unified_diff(patch, old, new, options)` reads the `git diff` of one file into the
+`LineDiff` that `DiffDocument::set_diff` shows (D40), so a host diffing with Git shows Git's hunks.
+
+- Any context size and `-w` work: each run of removed and added lines is a rustext hunk, so a Git
+  hunk with context lines between its changes gives several.
+- Removed and added lines must be the texts' own lines, or it fails with `LineMismatch`: the file
+  changed after Git diffed it, and the host should diff again rather than show wrong lines.
+  Context lines are not checked, since with `-w` they may come from either side.
+- File headers before the first `@@` are skipped. A second file's diff is an error: one call per
+  file.
+- Inner changes and moves are computed on top with `DiffOptions`, as `diff_lines` does;
+  `ignore_trim_whitespace` doesn't apply.
+- `tests/git_unified.rs` reads real `git diff` output (`-U0`, `-U1`, `-U3`, `-w`) and checks the
+  hunks rebuild the new text.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |
