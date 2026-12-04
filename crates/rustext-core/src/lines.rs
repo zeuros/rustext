@@ -7,7 +7,7 @@ use crate::history::EditKind;
 use crate::indentation::leading_whitespace;
 use crate::position::Position;
 use crate::selection::{Selection, Selections};
-use crate::text::Text;
+use crate::text::{LineEnding, Text};
 
 /// Runs of consecutive covered lines, as `(first_line, last_line)`.
 pub fn line_blocks(text: &Text, selections: &Selections) -> Vec<(usize, usize)> {
@@ -42,9 +42,9 @@ fn transaction_by_position(
     Some(Transaction { changes, selections, kind: EditKind::Other, auto_closed_offsets: Vec::new() })
 }
 
-/// The lines `first..=last` joined with the text's line ending.
-fn joined_lines(text: &Text, lines: impl Iterator<Item = usize>) -> String {
-    lines.map(|line| text.line_content(line)).collect::<Vec<_>>().join(text.line_ending().as_str())
+/// The lines' contents joined with `line_ending`.
+fn joined_lines(text: &Text, lines: impl Iterator<Item = usize>, line_ending: LineEnding) -> String {
+    lines.map(|line| text.line_content(line)).collect::<Vec<_>>().join(line_ending.as_str())
 }
 
 /// Replacement of the content of lines `first..=last` (line endings between them included,
@@ -68,11 +68,11 @@ pub fn move_lines(context: &EditContext, direction: VerticalDirection) -> Option
     let changes = ChangeSet::new(blocks.iter().map(|&(first_line, last_line)| match direction {
         VerticalDirection::Up => {
             let lines = (first_line..=last_line).chain([first_line - 1]);
-            lines_change(text, first_line - 1, last_line, joined_lines(text, lines))
+            lines_change(text, first_line - 1, last_line, joined_lines(text, lines, text.line_ending()))
         }
         VerticalDirection::Down => {
             let lines = [last_line + 1].into_iter().chain(first_line..=last_line);
-            lines_change(text, first_line, last_line + 1, joined_lines(text, lines))
+            lines_change(text, first_line, last_line + 1, joined_lines(text, lines, text.line_ending()))
         }
     }));
     let line_delta: isize = if direction == VerticalDirection::Up { -1 } else { 1 };
@@ -85,10 +85,11 @@ pub fn move_lines(context: &EditContext, direction: VerticalDirection) -> Option
 /// the copy in that direction.
 pub fn copy_lines(context: &EditContext, direction: VerticalDirection) -> Option<Transaction> {
     let text = context.text;
-    let line_ending = text.line_ending().as_str();
+    let line_ending = context.new_line_ending();
     let blocks = line_blocks(text, context.selections);
     let changes = ChangeSet::new(blocks.iter().map(|&(first_line, last_line)| {
-        let copied = joined_lines(text, first_line..=last_line);
+        let copied = joined_lines(text, first_line..=last_line, line_ending);
+        let line_ending = line_ending.as_str();
         match direction {
             VerticalDirection::Up => Change::insert(text.line_start(first_line), format!("{copied}{line_ending}")),
             VerticalDirection::Down => {
@@ -219,7 +220,7 @@ pub fn trim_trailing_whitespace(context: &EditContext) -> Option<Transaction> {
     Some(Transaction { changes, selections, kind: EditKind::Other, auto_closed_offsets: Vec::new() })
 }
 
-/// Ends the text with its line ending when the last line has content (VS Code's
+/// Ends the text with the new-line ending when the last line has content (VS Code's
 /// `files.insertFinalNewline`, for an application to run before saving). Cursors at the end
 /// stay on their line.
 pub fn insert_final_newline(context: &EditContext) -> Option<Transaction> {
@@ -227,7 +228,7 @@ pub fn insert_final_newline(context: &EditContext) -> Option<Transaction> {
     if text.line_len(text.last_line()) == 0 {
         return None;
     }
-    let changes = ChangeSet::single(Change::insert(text.len_chars(), text.line_ending().as_str()));
+    let changes = ChangeSet::single(Change::insert(text.len_chars(), context.new_line_ending().as_str()));
     let map = |offset: usize| changes.map_offset(offset, crate::change::Bias::Before);
     let selections =
         context.selections.map_each(|selection| Selection::new(map(selection.anchor), map(selection.head)));
@@ -238,7 +239,7 @@ pub fn insert_final_newline(context: &EditContext) -> Option<Transaction> {
 /// indentation, the cursor on it.
 pub fn insert_line(context: &EditContext, direction: VerticalDirection) -> Option<Transaction> {
     let text = context.text;
-    let line_ending = text.line_ending().as_str();
+    let line_ending = context.new_line_ending().as_str();
     replace_each(context, EditKind::Other, |selection| {
         let line = text.line_of_offset(selection.head);
         let indent = leading_whitespace(&text.line_content(line)).to_string();

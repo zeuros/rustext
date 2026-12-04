@@ -7,7 +7,7 @@ use crate::config::{AutoClosing, EditingConfig, LanguageConfiguration};
 use crate::history::EditKind;
 use crate::indentation::leading_whitespace;
 use crate::selection::{Selection, Selections};
-use crate::text::Text;
+use crate::text::{LineEnding, Text};
 use crate::words::{CharClass, next_grapheme_column, previous_grapheme_column};
 
 /// What an editing function reads. Borrowed from the editor state.
@@ -19,6 +19,13 @@ pub struct EditContext<'a> {
     pub language: &'a LanguageConfiguration,
     /// Offsets of closing chars the editor inserted itself, which typing them steps over.
     pub auto_closed_offsets: &'a [usize],
+}
+
+impl EditContext<'_> {
+    /// The line ending of the line breaks a command writes (`EditingConfig::new_line_ending`).
+    pub fn new_line_ending(&self) -> LineEnding {
+        self.config.new_line_ending.for_text(self.text)
+    }
 }
 
 /// A change set, the selections after it, and how history groups it.
@@ -98,8 +105,9 @@ pub fn replace_each(
 }
 
 /// Replaces every selection with `typed`, with the auto-closing, overtyping and surrounding
-/// rules when one char is typed.
+/// rules when one char is typed. Line breaks in `typed` get the new-line ending.
 pub fn type_text(context: &EditContext, typed: &str) -> Option<Transaction> {
+    let typed = &context.new_line_ending().normalized(typed);
     let mut typed_chars = typed.chars();
     let single_char = match (typed_chars.next(), typed_chars.next()) {
         (Some(character), None) => Some(character),
@@ -272,11 +280,11 @@ fn indentation_delete_start(config: &EditingConfig, line: &str, column: usize) -
     Some(config.indentation.previous_tab_stop(column))
 }
 
-/// Enter: a line break in the text's line ending, keeping the indentation, indenting after an
+/// Enter: a line break in the new-line ending, keeping the indentation, indenting after an
 /// opening bracket and putting its closing bracket on a line of its own.
 pub fn insert_newline(context: &EditContext) -> Option<Transaction> {
     let (text, config, language) = (context.text, context.config, context.language);
-    let line_ending = text.line_ending().as_str();
+    let line_ending = context.new_line_ending().as_str();
     replace_each(context, EditKind::Other, |selection| {
         let (start, end) = (selection.start(), selection.end());
         let position = text.position(start);
@@ -413,10 +421,12 @@ pub fn whole_line_offsets(text: &Text, line: usize) -> (usize, usize) {
 }
 
 /// Paste: spreads one line per cursor when the counts match, inserts whole lines above the
-/// cursor's line when they were copied that way, else replaces each selection.
+/// cursor's line when they were copied that way, else replaces each selection. Line breaks in
+/// the pasted text get the new-line ending.
 pub fn paste(context: &EditContext, content: &ClipboardContent) -> Option<Transaction> {
     use crate::config::MultiCursorPaste;
     let text = context.text;
+    let line_ending = context.new_line_ending();
 
     let pasted_lines: Vec<&str> =
         content.text.trim_end_matches(['\r', '\n']).split('\n').map(|line| line.trim_end_matches('\r')).collect();
@@ -434,16 +444,16 @@ pub fn paste(context: &EditContext, content: &ClipboardContent) -> Option<Transa
         if content.is_whole_lines && selection.is_empty() {
             let position = text.position(selection.head);
             let line_start = text.line_start(position.line);
-            let mut inserted = content.text.clone();
+            let mut inserted = line_ending.normalized(&content.text);
             if !inserted.ends_with('\n') {
-                inserted.push_str(text.line_ending().as_str());
+                inserted.push_str(line_ending.as_str());
             }
             let inserted_len = inserted.chars().count();
             return Some(
                 Replacement::new(line_start, line_start, inserted).with_cursor(inserted_len + position.column),
             );
         }
-        Some(Replacement::new(selection.start(), selection.end(), content.text.clone()))
+        Some(Replacement::new(selection.start(), selection.end(), line_ending.normalized(&content.text)))
     })
 }
 

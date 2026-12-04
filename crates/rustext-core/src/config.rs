@@ -1,6 +1,7 @@
 //! Editing options: small typed structs with defaults (DECISIONS D12).
 
 use crate::indentation::Indentation;
+use crate::text::{LineEnding, Text};
 use crate::words::WordDefinition;
 
 /// How a paste with as many lines as there are cursors is spread (Monaco's `multiCursorPaste`).
@@ -21,6 +22,35 @@ pub enum AutoClosing {
     #[default]
     BeforeWhitespace,
     Never,
+}
+
+/// The line ending of the line breaks the editor writes: Enter, a new line above or below, a
+/// copied line, the final newline, and every line break in pasted, typed or snippet text (D50).
+/// Lines moved or sorted keep the text's own line ending.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NewLineEnding {
+    /// The text's line ending (its first line break), `when_none` while it has no line break:
+    /// a new or one-line file.
+    FromText { when_none: LineEnding },
+    /// Always this one, whatever the text uses (a host preference such as GitCraft's
+    /// `editorEol`).
+    Fixed(LineEnding),
+}
+
+impl Default for NewLineEnding {
+    fn default() -> Self {
+        NewLineEnding::FromText { when_none: LineEnding::Lf }
+    }
+}
+
+impl NewLineEnding {
+    /// The line ending a new line break in `text` gets.
+    pub fn for_text(self, text: &Text) -> LineEnding {
+        match self {
+            NewLineEnding::FromText { when_none } => text.line_ending_of(0).unwrap_or(when_none),
+            NewLineEnding::Fixed(line_ending) => line_ending,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,6 +77,7 @@ pub struct EditingConfig {
     /// Typing in a tag name renames its pair (`<div>` and `</div>`).
     pub linked_editing: bool,
     pub multi_cursor_limit: usize,
+    pub new_line_ending: NewLineEnding,
 }
 
 impl Default for EditingConfig {
@@ -66,6 +97,7 @@ impl Default for EditingConfig {
             auto_indent: true,
             linked_editing: false,
             multi_cursor_limit: 10_000,
+            new_line_ending: NewLineEnding::default(),
         }
     }
 }

@@ -37,7 +37,7 @@ From `../gitgud/src/app/components/monaco-editor-view`, `merge-editor` and `file
 |---|---|---|---|
 | Text storage, line access | `getValue`, `getLineContent`, `getLineCount`, `getLinesContent`, `getValueInRange` | P0 | done |
 | Offset ↔ position | `getOffsetAt`, `getPositionAt`, `validatePosition`, `validateRange`, `modifyPosition` | P0 | done |
-| End of line handling | `getEOL`, `setEOL`, `pushEOL`, `EndOfLineSequence`, `DefaultEndOfLine` | P0 | done |
+| End of line handling | `getEOL`, `setEOL`, `pushEOL`, `EndOfLineSequence`, `DefaultEndOfLine` | P0 | done (new lines: `EditingConfig::new_line_ending`, D50) |
 | Edits | `applyEdits`, `pushEditOperations` (with cursor computer) | P0 | done |
 | Undo / redo with stops | `undo`, `redo`, `canUndo`, `pushStackElement`, `popStackElement` | P1 | done |
 | Version ids | `getVersionId`, `getAlternativeVersionId` (dirty tracking across undo) | P1 | done |

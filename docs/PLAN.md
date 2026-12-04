@@ -156,7 +156,8 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
     `MergeResponse::clicked_note`; D47)
 - P1
   - [ ] A font family in `ViewConfig`
-  - [ ] A CRLF / LF preference for new lines
+  - [x] A CRLF / LF preference for new lines (`EditingConfig::new_line_ending`: the text's line
+    ending or a fixed one; pasted, typed and snippet line breaks normalized to it; D50)
   - [ ] `DiffOptions::ignore_line_endings`: lines whose only change is CRLF ↔ LF (`core.autocrlf`)
     are not changes, and the diff says once that the line endings differ (not silently hidden)
   - [ ] `EditorView::open_find(replace)` for a host's toolbar, focusing the query

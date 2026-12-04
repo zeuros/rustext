@@ -21,6 +21,12 @@ impl LineEnding {
             LineEnding::CrLf => "\r\n",
         }
     }
+
+    /// `content` with each of its line breaks (`\n` or `\r\n`) in this line ending.
+    pub fn normalized(self, content: &str) -> String {
+        let lines = content.split('\n').map(|line| line.strip_suffix('\r').unwrap_or(line));
+        lines.collect::<Vec<_>>().join(self.as_str())
+    }
 }
 
 /// Text split in lines on `\n` only. A `\r` before a `\n` is kept in the text but is not part of

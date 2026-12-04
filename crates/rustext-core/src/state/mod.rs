@@ -396,7 +396,8 @@ impl EditorState {
     }
 
     fn insert_snippet(&mut self, snippet: &str, replaced_before_cursor: usize) -> Outcome {
-        let parsed = crate::snippet::parse_snippet(snippet);
+        let snippet = self.context().new_line_ending().normalized(snippet);
+        let parsed = crate::snippet::parse_snippet(&snippet);
         let primary = self.selections.primary();
         let start = primary.start().saturating_sub(if primary.is_empty() { replaced_before_cursor } else { 0 });
         let changes = ChangeSet::single(crate::change::Change::new(start, primary.end(), parsed.text.clone()));

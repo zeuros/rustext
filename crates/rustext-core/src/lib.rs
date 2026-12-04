@@ -31,7 +31,7 @@ pub mod words;
 pub mod wrap;
 
 pub use change::{Bias, Change, ChangeSet};
-pub use config::{EditingConfig, LanguageConfiguration};
+pub use config::{EditingConfig, LanguageConfiguration, NewLineEnding};
 pub use cursors::VerticalDirection;
 pub use edit::{DeleteUnit, Transaction};
 pub use motion::Motion;

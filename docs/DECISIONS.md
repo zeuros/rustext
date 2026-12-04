@@ -767,6 +767,30 @@ GitCraft opens its merge tool on the working-tree file when the three blobs aren
   count and that resolving every conflict as ours, theirs, or both gives Git's `--ours`,
   `--theirs` and `--union` text.
 
+## D50. New lines take a line ending the host may fix
+
+`EditingConfig::new_line_ending` says which line ending the line breaks the editor writes get:
+`NewLineEnding::FromText { when_none }` (the default: the text's first line break, `when_none`
+while the text has none, `Lf` by default) or `NewLineEnding::Fixed(_)` (a host preference such
+as GitCraft's `editorEol`, whatever the file uses). Monaco only has the model's EOL plus
+`DefaultEndOfLine` for an empty model; `FromText { when_none }` is that, and `Fixed` is the
+preference Monaco lacks.
+
+- It covers every line break a command creates: Enter, a new line above or below, copied lines,
+  the final newline, and the line breaks in pasted, typed (`Command::Type`) and snippet text,
+  which are rewritten to it (`LineEnding::normalized`). Normalizing pastes is new with this
+  preference, and also applies by default: a CRLF paste into an LF file no longer mixes line
+  endings, as in Monaco.
+- Lines moved or sorted keep the text's own line ending (`Text::line_ending`): they aren't new,
+  and a fixed preference must not convert an existing file's lines because they were reordered.
+  Converting a file is the host's choice (it replaces the text).
+- A copy joins lines with the text's own line ending: it copies the text as it is, and the paste
+  normalizes anyway.
+- Text the host writes (`set_text`, `MergeDocument::set_region_text`) is left as given.
+- The diff and merge editors' editable sides are `EditorState`s with their own config: the host
+  sets the preference on `DiffDocument::new.config` and `MergeDocument::result.config`; the
+  read-only sides never write line breaks.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |
