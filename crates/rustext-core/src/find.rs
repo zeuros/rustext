@@ -147,12 +147,7 @@ pub fn replace_all(text: &Text, matches: &[Match], query: &SearchQuery, replacem
     );
     let last = matches[matches.len() - 1];
     let cursor = changes.map_offset(last.end, crate::change::Bias::After);
-    Some(Transaction {
-        changes,
-        selections: Selections::cursor(cursor),
-        kind: EditKind::Other,
-        auto_closed_offsets: Vec::new(),
-    })
+    Some(Transaction::new(changes, Selections::cursor(cursor), EditKind::Other))
 }
 
 /// Replaces one match and selects the replacement.
@@ -160,12 +155,8 @@ pub fn replace_one(text: &Text, found: Match, query: &SearchQuery, replacement: 
     let replaced = replacement_for(text, found, query, replacement);
     let replaced_len = replaced.chars().count();
     let changes = ChangeSet::single(Change::new(found.start, found.end, replaced));
-    Transaction {
-        changes,
-        selections: Selections::single(Selection::new(found.start, found.start + replaced_len)),
-        kind: EditKind::Other,
-        auto_closed_offsets: Vec::new(),
-    }
+    let selections = Selections::single(Selection::new(found.start, found.start + replaced_len));
+    Transaction::new(changes, selections, EditKind::Other)
 }
 
 /// Every match as a selection (Alt+Enter in the find widget).

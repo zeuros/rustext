@@ -402,12 +402,7 @@ impl EditorState {
         let start = primary.start().saturating_sub(if primary.is_empty() { replaced_before_cursor } else { 0 });
         let changes = ChangeSet::single(crate::change::Change::new(start, primary.end(), parsed.text.clone()));
         let end = start + parsed.text.chars().count();
-        let transaction = Transaction {
-            changes,
-            selections: Selections::cursor(end),
-            kind: crate::history::EditKind::Other,
-            auto_closed_offsets: Vec::new(),
-        };
+        let transaction = Transaction::new(changes, Selections::cursor(end), crate::history::EditKind::Other);
         self.snippet_session = None;
         let outcome = self.apply(transaction);
         let order = parsed.visiting_order();

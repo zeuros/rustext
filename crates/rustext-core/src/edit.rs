@@ -38,6 +38,13 @@ pub struct Transaction {
     pub auto_closed_offsets: Vec<usize>,
 }
 
+impl Transaction {
+    /// A transaction that auto-inserted no closing chars.
+    pub fn new(changes: ChangeSet, selections: Selections, kind: EditKind) -> Self {
+        Self { changes, selections, kind, auto_closed_offsets: Vec::new() }
+    }
+}
+
 /// One selection's edit: replace `start..end` with `insert`, then select `anchor..head`, given
 /// relative to `start` in the new text (they may point past the inserted text).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -387,7 +394,7 @@ fn line_start_transaction(context: &EditContext, changes: ChangeSet) -> Option<T
             changes.map_offset(selection.head, Bias::Before),
         )
     });
-    Some(Transaction { changes, selections, kind: EditKind::Other, auto_closed_offsets: Vec::new() })
+    Some(Transaction::new(changes, selections, EditKind::Other))
 }
 
 /// Cut: deletes what `copied_content` takes (whole lines for empty selections).
@@ -408,7 +415,7 @@ pub fn cut(context: &EditContext) -> Option<Transaction> {
     });
     let changes = ChangeSet::new(changes);
     let selections = context.selections.map(&changes);
-    Some(Transaction { changes, selections, kind: EditKind::Other, auto_closed_offsets: Vec::new() })
+    Some(Transaction::new(changes, selections, EditKind::Other))
 }
 
 /// A line with its line ending; the last line takes the line ending before it instead.

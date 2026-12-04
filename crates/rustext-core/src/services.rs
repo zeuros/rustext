@@ -227,12 +227,11 @@ pub fn transaction_of_edits(text: &Text, edits: &[TextEdit]) -> Option<crate::ed
     let first = edits.first()?;
     let changes = changes_of_edits(text, edits);
     let cursor = changes.map_offset(text.offset(first.range.start), Bias::Before) + first.new_text.chars().count();
-    Some(crate::edit::Transaction {
+    Some(crate::edit::Transaction::new(
         changes,
-        selections: crate::selection::Selections::cursor(cursor),
-        kind: crate::history::EditKind::Other,
-        auto_closed_offsets: Vec::new(),
-    })
+        crate::selection::Selections::cursor(cursor),
+        crate::history::EditKind::Other,
+    ))
 }
 
 /// Edits as one change set on `text`.
@@ -254,12 +253,8 @@ pub fn transaction_keeping_selections(
         return None;
     }
     let changes = changes_of_edits(text, edits);
-    Some(crate::edit::Transaction {
-        selections: selections.map(&changes),
-        changes,
-        kind: crate::history::EditKind::Other,
-        auto_closed_offsets: Vec::new(),
-    })
+    let selections = selections.map(&changes);
+    Some(crate::edit::Transaction::new(changes, selections, crate::history::EditKind::Other))
 }
 
 /// What the editor asks about a text. `text_revision` identifies the text's version, so a

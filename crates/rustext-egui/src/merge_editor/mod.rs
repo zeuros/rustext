@@ -187,12 +187,7 @@ impl MergeDocument {
         let (start, end) = self.result_ranges[region_index];
         let replacement_len = replacement.chars().count();
         let changes = ChangeSet::single(Change::new(start, end, replacement));
-        let transaction = Transaction {
-            changes,
-            selections: Selections::cursor(start),
-            kind: EditKind::Other,
-            auto_closed_offsets: Vec::new(),
-        };
+        let transaction = Transaction::new(changes, Selections::cursor(start), EditKind::Other);
         let outcome = self.result.execute(Command::Apply(transaction));
         for changes in &outcome.applied_changes {
             self.map_result_ranges(changes);

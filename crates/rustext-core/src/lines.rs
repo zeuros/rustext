@@ -39,7 +39,7 @@ fn transaction_by_position(
         let head = new_text.offset(new_position(first_covered_line, text.position(selection.head)));
         Selection::new(anchor, head)
     });
-    Some(Transaction { changes, selections, kind: EditKind::Other, auto_closed_offsets: Vec::new() })
+    Some(Transaction::new(changes, selections, EditKind::Other))
 }
 
 /// The lines' contents joined with `line_ending`.
@@ -128,7 +128,7 @@ pub fn delete_lines(context: &EditContext) -> Option<Transaction> {
         let new_line = new_text.line_of_offset(changes.map_offset(selection.head, Bias::After));
         Selection::cursor(new_text.offset(Position::new(new_line, column)))
     });
-    Some(Transaction { changes, selections, kind: EditKind::Other, auto_closed_offsets: Vec::new() })
+    Some(Transaction::new(changes, selections, EditKind::Other))
 }
 
 /// Duplicates each selection after itself and selects the copy; an empty selection copies its line.
@@ -217,7 +217,7 @@ pub fn trim_trailing_whitespace(context: &EditContext) -> Option<Transaction> {
         return None;
     }
     let selections = context.selections.map(&changes);
-    Some(Transaction { changes, selections, kind: EditKind::Other, auto_closed_offsets: Vec::new() })
+    Some(Transaction::new(changes, selections, EditKind::Other))
 }
 
 /// Ends the text with the new-line ending when the last line has content (VS Code's
@@ -232,7 +232,7 @@ pub fn insert_final_newline(context: &EditContext) -> Option<Transaction> {
     let map = |offset: usize| changes.map_offset(offset, crate::change::Bias::Before);
     let selections =
         context.selections.map_each(|selection| Selection::new(map(selection.anchor), map(selection.head)));
-    Some(Transaction { changes, selections, kind: EditKind::Other, auto_closed_offsets: Vec::new() })
+    Some(Transaction::new(changes, selections, EditKind::Other))
 }
 
 /// Ctrl+Enter / Ctrl+Shift+Enter: a new line below or above the cursor's line, with its

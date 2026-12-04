@@ -45,7 +45,7 @@ pub fn toggle_line_comment(context: &EditContext) -> Option<Transaction> {
         return None;
     }
     let selections = context.selections.map(&changes);
-    Some(Transaction { changes, selections, kind: EditKind::Other, auto_closed_offsets: Vec::new() })
+    Some(Transaction::new(changes, selections, EditKind::Other))
 }
 
 /// Shift+Alt+A: wraps each selection in the block comment tokens, or unwraps it when it is
