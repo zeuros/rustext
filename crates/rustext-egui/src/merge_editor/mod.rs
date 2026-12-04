@@ -2,6 +2,7 @@
 //! below, and accept actions per conflict or per line (VS Code's merge editor, gitgud's and
 //! GitCraft's conflict views). The model is `rustext_diff::merge`.
 
+mod toolbar;
 mod widget;
 
 use rustext_core::change::{Bias, Change, ChangeSet};
@@ -30,6 +31,8 @@ pub struct MergeDocument {
     /// What the user chose per region; `None` keeps the default (non-conflicting changes taken,
     /// conflicts showing the base).
     choices: Vec<Option<RegionChoice>>,
+    /// How many times a resolution or picked lines were chosen; part of `revision`.
+    choice_count: u64,
     /// Char offsets of each region in the result; they follow edits of the result.
     result_ranges: Vec<(usize, usize)>,
     pub ours: EditorState,
@@ -63,6 +66,7 @@ impl MergeDocument {
             ours: EditorState::with_text(input.ours.clone()).with_config(read_only.clone()),
             theirs: EditorState::with_text(input.theirs.clone()).with_config(read_only),
             choices: vec![None; regions.len()],
+            choice_count: 0,
             result_ranges,
             regions,
             input,
@@ -122,11 +126,20 @@ impl MergeDocument {
         self.result.text().to_string()
     }
 
+    /// Grows every time the result's text or a choice for a region (a resolution, picked lines)
+    /// changes, including undo, redo and edits made through `result`: a cache key for what the
+    /// host derives from the merge. Replace the result's text with `result.set_text`, not with a
+    /// new `EditorState`, which would start its text revision again from zero.
+    pub fn revision(&self) -> u64 {
+        self.result.text_revision() + self.choice_count
+    }
+
     /// Replaces a region's text in the result with `resolution`.
     pub fn accept(&mut self, region_index: usize, resolution: Resolution) {
         let replacement = resolved_region(&self.input, &self.regions[region_index], resolution);
         self.replace_region(region_index, replacement);
         self.choices[region_index] = Some(RegionChoice::Resolution(resolution));
+        self.choice_count += 1;
     }
 
     /// Replaces a region's text in the result with its picked lines: ours', then theirs'.
@@ -138,6 +151,7 @@ impl MergeDocument {
         }
         self.replace_region(region_index, picked_lines(&self.input, &region, &picks));
         self.choices[region_index] = Some(RegionChoice::Lines(picks));
+        self.choice_count += 1;
     }
 
     /// Picks or unpicks one line of a region (its index in the region's lines of that side),
@@ -337,5 +351,63 @@ mod tests {
         document.accept(conflict, Resolution::Ours);
 
         assert_eq!(document.result_text(), "// note\ntop\nours\n");
+    }
+
+    #[test]
+    fn revision_grows_when_a_resolution_is_chosen() {
+        let mut document = MergeDocument::new("x\n", "ours\n", "theirs\n");
+        let before = document.revision();
+
+        document.accept(document.conflict_indexes()[0], Resolution::Ours);
+
+        assert!(document.revision() > before);
+    }
+
+    #[test]
+    fn revision_grows_when_choosing_a_resolution_leaves_the_text_as_it_was() {
+        let mut document = MergeDocument::new("x\n", "ours\n", "theirs\n");
+        let conflict = document.conflict_indexes()[0];
+        document.accept(conflict, Resolution::Ours);
+        let before = (document.revision(), document.result_text());
+
+        document.accept(conflict, Resolution::OursThenTheirs);
+        document.accept(conflict, Resolution::Ours);
+
+        assert_eq!(document.result_text(), before.1);
+        assert!(document.revision() > before.0);
+    }
+
+    #[test]
+    fn revision_grows_on_edits_and_undo_of_the_result() {
+        let mut document = MergeDocument::new("x\n", "ours\n", "theirs\n");
+        let initial = document.revision();
+
+        document.result.execute(Command::Type("// note\n".into()));
+        let edited = document.revision();
+        document.result.execute(Command::Undo);
+
+        assert!(edited > initial);
+        assert!(document.revision() > edited);
+    }
+
+    #[test]
+    fn revision_stays_when_only_the_selection_moves() {
+        let mut document = MergeDocument::new("x\n", "ours\n", "theirs\n");
+        let before = document.revision();
+
+        document.go_to_conflict(true);
+        document.result.execute(Command::SetSelections(Selections::cursor(2)));
+
+        assert_eq!(document.revision(), before);
+    }
+
+    #[test]
+    fn revision_grows_when_a_line_is_picked() {
+        let mut document = MergeDocument::new("x\n", "o1\no2\n", "theirs\n");
+        let before = document.revision();
+
+        document.pick_line(document.conflict_indexes()[0], MergeSide::Ours, 1, true);
+
+        assert!(document.revision() > before);
     }
 }

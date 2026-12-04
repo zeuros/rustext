@@ -171,6 +171,8 @@ MergeEditor::new(&mut document, &view_config, &theme, &keymap)
     .show(ui);
 // Save and mark resolved: write document.result_text(), then `git add`.
 // document.unresolved_conflict_count() can gate the button.
+// document.revision() changes with the result or a resolution: recompute what depends on them
+// (a preview, the dirty flag) only when it does.
 ```
 
 Conflicts follow git's rules (checked against `git merge-file` on 300 generated cases).

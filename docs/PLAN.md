@@ -163,7 +163,8 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
     invisible characters; the same characters elsewhere still are (D43)
   - [x] Copy as coloured HTML (`ViewConfig::copy_with_syntax_highlighting`,
     `EditorResponse::copied_html`; the host writes text and HTML, D46)
-  - [ ] A `MergeDocument` revision counter
+  - [x] A `MergeDocument` revision counter (`MergeDocument::revision`: the result's text revision
+    plus the resolutions and line picks chosen)
   - [x] A CI job building against GitCraft's egui patch block — `scripts/check_egui_fork.sh`, CI's `egui-fork` job; the `storytold-egui` feature builds the fork's `IMEOutput` (D37)
 
 ## M13. Gitgud integration
@@ -185,6 +186,9 @@ real server. Every feature is a commit on `main`.
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- `MergeDocument::revision`: grows when the result's text (edits, undo, `accept`) or a chosen
+  resolution or line pick changes, so the host caches what it derives from the merge (a choice
+  that leaves the text alike still counts: the decorations and unresolved count changed).
 - Copy as coloured HTML (D46): with `ViewConfig::copy_with_syntax_highlighting` a copy or cut
   leaves the clipboard to the host, giving it the plain text and `EditorResponse::copied_html`
   (`rustext_core::clipboard::styled_html`, skipped past `copy_html_max_chars`). The playground

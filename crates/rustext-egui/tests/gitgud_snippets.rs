@@ -125,4 +125,5 @@ fn integration_guide_snippets_work() {
         Some("--- a/src/main.rs\n+++ b/src/main.rs\n@@ -2 +2 @@\n-fn b() {}\n+fn c() {}\n")
     );
     assert_eq!(gitgud.merge.unresolved_conflict_count(), 1);
+    assert_eq!(gitgud.merge.revision(), 0);
 }
