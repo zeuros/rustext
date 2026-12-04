@@ -77,6 +77,21 @@ impl DiffDocument {
         self.focused_side
     }
 
+    /// Opens the find widget of the last focused side, as Ctrl+F (Ctrl+H with `shows_replace`)
+    /// there does: see [`EditorView::open_find`].
+    pub fn open_find(&mut self, shows_replace: bool) {
+        match self.focused_side {
+            DiffSide::Old => self.old_view.open_find(&self.old, shows_replace),
+            DiffSide::New => self.new_view.open_find(&self.new, shows_replace),
+        }
+    }
+
+    /// Closes the find widgets of both sides.
+    pub fn close_find(&mut self) {
+        self.old_view.close_find();
+        self.new_view.close_find();
+    }
+
     pub(super) fn refresh_diff(&mut self, options: &DiffOptions) {
         if self.is_diff_from_host || (!self.is_diff_stale && self.diff_options == *options) {
             return;

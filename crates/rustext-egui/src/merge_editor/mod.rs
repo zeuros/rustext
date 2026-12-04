@@ -36,6 +36,8 @@ pub struct MergeDocument {
     pub ours: EditorState,
     pub theirs: EditorState,
     pub result: EditorState,
+    /// Each editor's view; a host's Find button opens the result's find widget with
+    /// `result_view.open_find(&result, shows_replace)`.
     pub ours_view: EditorView,
     pub theirs_view: EditorView,
     pub result_view: EditorView,

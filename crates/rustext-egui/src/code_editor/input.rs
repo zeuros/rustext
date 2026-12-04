@@ -362,7 +362,7 @@ impl CodeEditor<'_> {
         }
         let has_open_widget = self.view.find.is_open || self.view.go_to_line.is_open;
         if key == Key::Escape && modifiers.is_none() && has_open_widget {
-            self.close_find();
+            self.view.close_find();
             self.view.go_to_line.is_open = false;
             return;
         }

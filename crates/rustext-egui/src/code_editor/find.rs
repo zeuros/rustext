@@ -10,6 +10,8 @@ use super::layout::to_rgba;
 use super::{CodeEditor, Metrics};
 use crate::keymap::Action;
 
+mod open;
+
 /// More matches than this are not counted nor highlighted (Monaco stops at 19 999).
 const MAX_MATCHES: usize = 20_000;
 
@@ -78,7 +80,7 @@ impl CodeEditor<'_> {
     pub(super) fn run_find_action(&mut self, action: Action) -> Option<Action> {
         match action {
             Action::OpenFind | Action::OpenReplace => {
-                self.open_find(action == Action::OpenReplace);
+                self.view.open_find(self.state, action == Action::OpenReplace);
                 None
             }
             Action::FindNext => {
@@ -99,29 +101,6 @@ impl CodeEditor<'_> {
             }
             other => Some(other),
         }
-    }
-
-    /// Opens the find widget, seeded with the selected text (one line) or the word at the cursor.
-    fn open_find(&mut self, shows_replace: bool) {
-        let text = self.state.text();
-        let primary = self.state.selections().primary();
-        let seed = if primary.is_empty() {
-            rustext_core::cursors::word_range_at(text, &self.state.config, primary.head)
-                .map(|(start, end)| text.slice(start, end))
-        } else {
-            Some(text.slice(primary.start(), primary.end())).filter(|selected| !selected.contains('\n'))
-        };
-        let spans_lines =
-            !primary.is_empty() && text.line_of_offset(primary.start()) != text.line_of_offset(primary.end());
-        let find = &mut self.view.find;
-        if let Some(seed) = seed {
-            find.query.pattern = if find.query.is_regex { find::escape(&seed) } else { seed };
-        }
-        // Monaco's `autoFindInSelection: 'multiline'`.
-        find.scope = spans_lines.then(|| (primary.start(), primary.end()));
-        find.is_open = true;
-        find.is_replace_shown = shows_replace;
-        find.focus_requested = true;
     }
 
     /// Recomputes the matches when the query, the scope or the text changed.
@@ -152,7 +131,7 @@ impl CodeEditor<'_> {
 
     fn go_to_match(&mut self, forward: bool) {
         if !self.view.find.is_open {
-            self.open_find(false);
+            self.view.open_find(self.state, false);
         }
         self.refresh_find_matches();
         let primary = self.state.selections().primary();
@@ -263,12 +242,6 @@ impl CodeEditor<'_> {
         let cursor = self.state.selections().primary().start();
         let find = &mut self.view.find;
         find.current_index = find.matches.iter().position(|found| found.start <= cursor && cursor <= found.end);
-    }
-
-    pub(super) fn close_find(&mut self) {
-        self.view.find.is_open = false;
-        self.view.find.matches.clear();
-        self.view.find.matches_key = None;
     }
 
     /// Backgrounds of the matches touching the char offsets `visible_start..=visible_end`.
@@ -456,11 +429,11 @@ impl CodeEditor<'_> {
                 Request::Previous => self.go_to_match(false),
                 Request::SelectAll => {
                     self.select_all_matches();
-                    self.close_find();
+                    self.view.close_find();
                     wants_editor_focus = true;
                 }
                 Request::Close => {
-                    self.close_find();
+                    self.view.close_find();
                     wants_editor_focus = true;
                 }
                 Request::ReplaceOne => self.replace_current(),

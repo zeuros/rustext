@@ -250,6 +250,19 @@ if !editor_takes_key {
 Bound actions the widget cannot run itself (the command palette, go to symbol) come back in
 `response.unhandled_actions`.
 
+## Find and Replace buttons in the host's toolbar
+
+A toolbar button opens the find widget as Ctrl+F (Ctrl+H for replace) does: seeded with the
+selection or the word at the cursor, the keyboard in the query field from the next frame.
+
+```rust
+view.open_find(&state, shows_replace); // a code editor
+diff_document.open_find(shows_replace); // the diff side focused last (the new side at first)
+merge_document.result_view.open_find(&merge_document.result, shows_replace); // a merge's result
+```
+
+`close_find` (on `EditorView` and `DiffDocument`) closes it, as Escape does.
+
 ## Still to do on the gitgud side
 
 - Binary and image files: keep gitgud's checks (NUL in the first 8000 bytes, size limits)

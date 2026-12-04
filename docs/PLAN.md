@@ -160,7 +160,9 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
     ending or a fixed one; pasted, typed and snippet line breaks normalized to it; D50)
   - [ ] `DiffOptions::ignore_line_endings`: lines whose only change is CRLF ↔ LF (`core.autocrlf`)
     are not changes, and the diff says once that the line endings differ (not silently hidden)
-  - [ ] `EditorView::open_find(replace)` for a host's toolbar, focusing the query
+  - [x] `EditorView::open_find(replace)` for a host's toolbar, focusing the query
+    (`EditorView::open_find(&state, shows_replace)` / `close_find`, the Ctrl+F code path;
+    `DiffDocument::open_find` on the side focused last)
 - Fixes
   - [x] Unicode highlight: joiners, variation selectors and tags of a real emoji sequence are not
     invisible characters; the same characters elsewhere still are (D43)

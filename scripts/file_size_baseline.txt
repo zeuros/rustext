@@ -1,5 +1,5 @@
 549 crates/rustext-core/src/structure.rs
-529 crates/rustext-egui/src/code_editor/find.rs
+502 crates/rustext-egui/src/code_editor/find.rs
 526 crates/rustext-egui/src/code_editor/input.rs
 1030 crates/rustext-egui/src/code_editor/mod.rs
 686 crates/rustext-egui/src/code_editor/paint.rs

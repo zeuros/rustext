@@ -151,7 +151,7 @@ From `../gitgud/src/app/components/monaco-editor-view`, `merge-editor` and `file
 
 | Feature | Monaco API | Pri | Status |
 |---|---|---|---|
-| Find widget (Ctrl+F), next / previous (Enter, F3) | `actions.find`, `find.*` options | P0 | done |
+| Find widget (Ctrl+F), next / previous (Enter, F3) | `actions.find`, `find.*` options | P0 | done (a host's button: `EditorView::open_find` / `close_find`, `DiffDocument::open_find`) |
 | Case, whole word, regex toggles | Alt+C, Alt+W, Alt+R | P1 | done |
 | Replace, replace all, regex groups `$1` | `editor.action.startFindReplaceAction` (Ctrl+H) | P1 | done |
 | Preserve case in replace | Alt+P | P2 | done |
