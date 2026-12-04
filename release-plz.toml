@@ -4,6 +4,8 @@
 # the one tag, release and changelog.
 
 [workspace]
+# CI already built and tested the released commit: publishing skips cargo's rebuild of each crate.
+publish_no_verify = true
 semver_check = true
 changelog_update = false
 git_tag_enable = false

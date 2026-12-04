@@ -543,6 +543,10 @@ opens the updates.
   that the tag matches the workspace version.
 - The `CARGO_REGISTRY_TOKEN` secret publishes to crates.io; `RELEASE_PLZ_TOKEN` replaces
   `GITHUB_TOKEN` so the release pull request runs CI and the tag starts `playground.yml`.
+- The release pull request's own CI run is the release's test: `ci.yml` skips its merge commit
+  (the merge changes nothing else), and publishing skips cargo's rebuild of each crate
+  (`publish_no_verify`). The cost: a package missing a file it builds from would reach crates.io.
+  No published crate includes a file from outside its directory.
 
 ## D37. GitCraft's egui fork: a cargo feature, checked in CI against GitCraft's revision
 
