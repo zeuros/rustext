@@ -1,0 +1,35 @@
+# Weekly update pull requests for the GitHub Actions and the cargo dependencies.
+# egui moves to a new minor version only together with GitCraft's egui fork: a
+# rustext on another egui than GitCraft's would put two eguis in GitCraft's build.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      - dependency-name: egui
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: eframe
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: egui_kittest
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+    groups:
+      egui:
+        patterns: ["egui*", "eframe", "epaint*", "emath", "ecolor"]
+      cargo-patches:
+        update-types: ["patch"]
