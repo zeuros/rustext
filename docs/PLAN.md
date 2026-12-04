@@ -144,7 +144,8 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
   - [x] `DiffDocument::with_diff` / `set_diff`: a diff supplied by the host (D40)
   - [x] `rustext_diff::unified`: Git's unified hunks to a `LineDiff` (`unified_diff`, D41)
   - [x] Picked lines in Git's hunk numbering (hunk index, line indices in its body; `git_hunk_picks`, D42)
-  - [ ] Host actions on hunk headers, reported in `DiffResponse`
+  - [ ] Host actions on hunk headers, reported in `DiffResponse` with the hunk index and the
+    line ranges they act on, so the host builds its patch without looking them up
   - [ ] `Keymap::handles(modifiers, key)`
   - [ ] Conflict-marker parsing (with `conflict-marker-size`) into `MergeRegion`s
   - [ ] Per-line merge picks
@@ -152,6 +153,12 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
 - P1
   - [ ] A font family in `ViewConfig`
   - [ ] A CRLF / LF preference for new lines
+  - [ ] `DiffOptions::ignore_line_endings`: lines whose only change is CRLF ↔ LF (`core.autocrlf`)
+    are not changes, and the diff says once that the line endings differ (not silently hidden)
+  - [ ] `EditorView::open_find(replace)` for a host's toolbar, focusing the query
+- Fixes
+  - [x] Unicode highlight: joiners, variation selectors and tags of a real emoji sequence are not
+    invisible characters; the same characters elsewhere still are (D43)
   - [ ] Copy as coloured HTML
   - [ ] A `MergeDocument` revision counter
   - [x] A CI job building against GitCraft's egui patch block — `scripts/check_egui_fork.sh`, CI's `egui-fork` job; the `storytold-egui` feature builds the fork's `IMEOutput` (D37)
@@ -175,6 +182,9 @@ real server. Every feature is a commit on `main`.
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- Unicode highlight no longer boxes the joiners, variation selectors and tags of emoji
+  sequences (reported by GitCraft); each is checked against its neighbours, so they stay boxed
+  inside words and after letters (D43).
 - `rustext_diff::git_hunk_picks`: picked lines numbered in Git's hunks (hunk index, line indices
   in its body), as GitCraft keeps them (D42).
 - `rustext_diff::unified_diff`: Git's unified diff of a file read as a `LineDiff`, checked against

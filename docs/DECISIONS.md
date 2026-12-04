@@ -471,7 +471,7 @@ layouts leave out the rows after a fold's header up to the row of the first line
 no state) and its hover names them (`U+0430 'а' looks like ASCII 'a'`).
 
 - Invisible (on by default): format and bidi controls (Trojan Source), zero width and odd-width
-  spaces, fillers, variation selectors, tags.
+  spaces, fillers, variation selectors, tags; not those of an emoji sequence (D43).
 - Ambiguous (on by default): a table of Cyrillic, Greek and Latin letters drawn like ASCII
   ones, punctuation drawn like ASCII punctuation (the Greek question mark for `;`, `−` for
   `-`), and the fullwidth forms of ASCII. A look-alike letter is pointed out only in a word
@@ -649,6 +649,24 @@ That is what a host building its own partial patches from Git's hunks keeps (Git
 - Unchanged lines in the selection (a cursor on a context line) pick nothing.
 - `tests/git_unified.rs` checks, on real `git diff` output, that picking every changed line picks
   exactly the patch's `-` and `+` lines.
+
+## D43. Emoji sequences are not invisible characters
+
+An emoji's joiners (U+200D), variation selectors (U+FE0E, U+FE0F) and tags draw nothing of their
+own, but they are part of what is seen: `🏳️‍🌈`, `❤️` and `🏴󠁧󠁢󠁳󠁣󠁴󠁿` show as one picture. Boxing them (D32) was noise
+on every emoji. Monaco skips every character of a run it takes for emoji; rustext checks each
+one against the neighbours its kind needs, from Unicode's emoji properties
+(`unicode-properties`, already in egui's dependencies):
+
+- a variation selector after an emoji or a symbol with an emoji form (`❤`, `⚠`, `↩`), or after
+  `0`–`9`, `#`, `*` when a keycap `⃣` follows;
+- a joiner between two emoji, the first one possibly with a selector or a skin tone;
+- tags only as a subdivision flag: `🏴`, lowercase letter and digit tags, the cancel tag.
+
+So the same characters stay boxed where they hide something: a joiner inside a word (`a‍b`, two
+different identifiers that look the same), a selector after a letter, or tags after a letter
+(text hidden from the reader but read by tools, "ASCII smuggling"), which a whole-run rule
+would miss once the run starts with an emoji.
 
 ## Inspiration (read their code, don't copy it)
 

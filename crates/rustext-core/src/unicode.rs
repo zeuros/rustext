@@ -1,6 +1,10 @@
 //! Suspicious characters (Monaco's `unicodeHighlight`, DECISIONS D32): invisible ones (zero
 //! width spaces, bidi controls) and ones that look like an ASCII character (a Cyrillic `а` in
 //! `pаypal`, a Greek question mark for `;`). Code read by people can do what they don't see.
+//! Joiners, variation selectors and tags that build a real emoji sequence (`🏳️‍🌈`, `❤️`, `1️⃣`,
+//! `🏴󠁧󠁢󠁳󠁣󠁴󠁿`) are part of what is seen, so they are not pointed out (D43).
+
+use unicode_properties::UnicodeEmoji;
 
 /// Why a character is pointed out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -81,6 +85,44 @@ pub fn is_invisible(character: char) -> bool {
             | '\u{FFF9}'..='\u{FFFB}'
             | '\u{E0000}'..='\u{E007F}'
     )
+}
+
+/// Whether `character` is drawn as an emoji, or as a symbol with an emoji form (`❤`, `⚠`).
+/// ASCII digits, `#` and `*` have one only in a keycap, checked apart.
+fn is_emoji(character: char) -> bool {
+    !character.is_ascii() && character.is_emoji_char()
+}
+
+/// Whether the variation selector, joiner or tag at `column` belongs to the emoji sequence
+/// around it. Each kind needs its own neighbours, so a joiner after a letter, a selector after
+/// `x` or tags hiding text after a letter are still invisible characters.
+fn is_part_of_an_emoji_sequence(chars: &[char], column: usize) -> bool {
+    let before = chars[..column].iter().rev();
+    let mut after = chars[column + 1..].iter();
+    match chars[column] {
+        // Emoji or text presentation of the emoji before it; a keycap (`1️⃣`) after its digit.
+        '\u{FE0E}' | '\u{FE0F}' => match column.checked_sub(1).map(|index| chars[index]) {
+            Some(base) if is_emoji(base) => true,
+            Some('0'..='9' | '#' | '*') => after.next() == Some(&'\u{20E3}'),
+            _ => false,
+        },
+        // Between two emoji; the one before may carry a selector or a skin tone.
+        '\u{200D}' => {
+            let is_decoration = |character: &&char| matches!(character, '\u{FE0F}' | '\u{1F3FB}'..='\u{1F3FF}');
+            let joined_before = before.copied().find(|character| !is_decoration(&character));
+            joined_before.is_some_and(is_emoji) && after.next().is_some_and(|&next| is_emoji(next))
+        }
+        // A subdivision flag (`🏴` then lowercase letter and digit tags, then the cancel tag).
+        '\u{E0020}'..='\u{E007F}' => {
+            let is_code_tag =
+                |character: &char| matches!(character, '\u{E0030}'..='\u{E0039}' | '\u{E0061}'..='\u{E007A}');
+            let starts_at_a_black_flag = before.copied().find(|character| !is_code_tag(character)) == Some('\u{1F3F4}');
+            let code_ends =
+                chars[column] == '\u{E007F}' || after.find(|character| !is_code_tag(character)) == Some(&'\u{E007F}');
+            starts_at_a_black_flag && code_ends
+        }
+        _ => false,
+    }
 }
 
 /// Letters of other scripts drawn like an ASCII letter or digit, and what they look like.
@@ -190,7 +232,8 @@ pub fn suspicious_chars(line_content: &str, options: &UnicodeHighlight) -> Vec<S
             continue;
         }
         let kind = if is_invisible(character) {
-            options.invisible_characters.then_some(SuspiciousKind::Invisible)
+            let hidden = !is_part_of_an_emoji_sequence(&chars, column);
+            (options.invisible_characters && hidden).then_some(SuspiciousKind::Invisible)
         } else {
             let ambiguous = looks_like(character)
                 .filter(|_| options.ambiguous_characters)
@@ -238,6 +281,46 @@ mod tests {
     #[test]
     fn zero_width_and_bidi_characters_are_invisible() {
         assert_eq!(kinds("a\u{200B}b\u{202E}c"), vec![(1, SuspiciousKind::Invisible), (3, SuspiciousKind::Invisible)]);
+    }
+
+    #[test]
+    fn joiners_and_selectors_of_emoji_sequences_are_not_invisible() {
+        assert_eq!(kinds("🏳️‍🌈 ❤️ ⚠️ ⚙️ 👍🏽 👩🏽‍💻 ❤️‍🔥 ↩︎"), vec![]);
+    }
+
+    #[test]
+    fn a_joiner_between_letters_is_invisible() {
+        assert_eq!(kinds("a\u{200D}b"), vec![(1, SuspiciousKind::Invisible)]);
+    }
+
+    #[test]
+    fn a_joiner_from_an_emoji_to_a_letter_is_invisible() {
+        assert_eq!(kinds("🦀\u{200D}x"), vec![(1, SuspiciousKind::Invisible)]);
+    }
+
+    #[test]
+    fn a_variation_selector_after_a_letter_is_invisible() {
+        assert_eq!(kinds("x\u{FE0F}"), vec![(1, SuspiciousKind::Invisible)]);
+    }
+
+    #[test]
+    fn a_digit_takes_a_variation_selector_only_in_a_keycap() {
+        assert_eq!(kinds("1\u{FE0F}\u{20E3} 1\u{FE0F}"), vec![(5, SuspiciousKind::Invisible)]);
+    }
+
+    #[test]
+    fn the_tags_of_a_subdivision_flag_are_not_invisible() {
+        assert_eq!(kinds("🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}"), vec![]);
+    }
+
+    #[test]
+    fn tags_hiding_text_after_a_letter_are_invisible() {
+        assert_eq!(kinds("a\u{E0068}\u{E0069}").len(), 2);
+    }
+
+    #[test]
+    fn unterminated_tags_after_a_black_flag_are_invisible() {
+        assert_eq!(kinds("🏴\u{E0068}\u{E0069}").len(), 2);
     }
 
     #[test]

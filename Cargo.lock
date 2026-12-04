@@ -3068,6 +3068,7 @@ dependencies = [
  "regex",
  "regex-cursor",
  "ropey",
+ "unicode-properties",
  "unicode-segmentation",
 ]
 
