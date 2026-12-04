@@ -817,6 +817,34 @@ the change without a word. Here the diff says it once instead:
   the side the patch is applied to has it, neither staged nor reverted; the lines a patch does
   carry keep their own endings. `tests/git_apply.rs` checks every selection with `git apply`.
 
+## D52. Markdown preview: blocks that know their source lines
+
+Monaco has no preview; VS Code renders Markdown to HTML in a webview and syncs the scroll by
+guessing which line is at the top. Here the preview is a model of blocks, each knowing the source
+lines it came from, drawn by an egui widget:
+
+- A new egui-free crate, `rustext-markdown`, parses with `pulldown-cmark` (tables, task lists,
+  strikethrough, footnotes) and keeps its `into_offset_iter()` byte ranges: each block (heading,
+  paragraph, list item, code block, table, quote, rule) holds its `source_lines: LineRange`.
+  Everything that needs no pixels (the blocks, the line ↔ block lookup, task-list toggles) is
+  tested there.
+- `rustext_egui::MarkdownPreview` draws the blocks with egui text layouts. Fenced code is
+  coloured by `rustext-syntax` in the editor's theme, so code looks the same in both panes.
+  Links and images are the host's (D6): a clicked link comes back in the response, images go
+  through the host's egui image loaders.
+- Beside the editor, the scroll sync follows blocks, not a pixel ratio: the source line at the
+  top of the editor names the block at the top of the preview, and back. A ratio drifts as soon
+  as an image or a table changes a block's height.
+- Better than VS Code: a click in the preview puts the cursor on its block's source line; ticking
+  a task-list box is a `Transaction` on the source (undo works); the block under the cursor is
+  marked in the preview.
+- The whole text is parsed again when its revision changes (about a millisecond for a large
+  README, within D19's budget); laid-out blocks are cached by their content hash.
+- Not `egui_commonmark`: it maps nothing back to source lines (so no block scroll sync, click to
+  source or task toggles) and has to follow egui's releases, while GitCraft builds against its
+  egui fork (D37).
+- Math, Mermaid and inline HTML are left out; inline HTML shows as its text.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

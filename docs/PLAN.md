@@ -174,6 +174,15 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
     plus the resolutions and line picks chosen)
   - [x] A CI job building against GitCraft's egui patch block — `scripts/check_egui_fork.sh`, CI's `egui-fork` job; the `storytold-egui` feature builds the fork's `IMEOutput` (D37)
 
+## M17. Markdown preview (D52)
+- [ ] `rustext-markdown`: `pulldown-cmark` (tables, task lists, strikethrough, footnotes) into
+  blocks holding their source lines; line ↔ block lookup, task-list toggle as a `Transaction`
+- [ ] `rustext_egui::MarkdownPreview`: blocks drawn with egui layouts, fenced code coloured by
+  `rustext-syntax`, clicked links and the clicked block's source line in its response, images
+  through the host's loaders
+- [ ] Preview beside the editor: scroll sync by block, the cursor's block marked, a click goes to
+  the source; the playground opens it for `.md` files (Ctrl+K V)
+
 ## M13. Gitgud integration
 - [x] An adapter matching gitgud's uses (table in MONACO_FEATURES.md) — `docs/GITGUD_INTEGRATION.md` maps each Monaco use to the API; `tests/gitgud_snippets.rs` keeps it compiling
 - [x] Performance: 100k-line file opens and scrolls at 60 fps (see D19 for the numbers); 10k-line diff in 4 ms, 100k in 45 ms (D14)
@@ -190,7 +199,7 @@ rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP featu
 real server. Every feature is a commit on `main`.
 
 **Next**: M16 P0 and P1 are done; what is left of GitCraft's list (`GITCRAFT_INTEGRATION.md` on
-`docs/gitcraft-requirements`) beyond P1, or the next milestone. Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
+`docs/gitcraft-requirements`) beyond P1, or M17 (Markdown preview, D52). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
