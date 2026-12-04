@@ -69,6 +69,7 @@ pub struct InnerChange {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "independent on/off options, like git diff's flags")]
 pub struct DiffOptions {
     /// Lines differing only by leading or trailing whitespace are equal (a `\r` before the
     /// line's `\n` is trailing whitespace, as for `git diff --ignore-space-at-eol`).
