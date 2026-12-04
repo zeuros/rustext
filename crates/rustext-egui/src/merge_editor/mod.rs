@@ -49,6 +49,12 @@ impl MergeDocument {
     pub fn new(base: &str, ours: &str, theirs: &str) -> Self {
         let input = MergeInput { base: Text::new(base), ours: Text::new(ours), theirs: Text::new(theirs) };
         let regions = merge_regions(&input);
+        Self::with_regions(input, regions)
+    }
+
+    /// A merge whose regions the host has, such as a file with conflict markers read by
+    /// `rustext_diff::parse_conflict_markers`. They must cover the whole base in order.
+    pub fn with_regions(input: MergeInput, regions: Vec<MergeRegion>) -> Self {
         let resolutions: Vec<Resolution> = regions.iter().map(|region| region.kind.default_resolution()).collect();
 
         let mut result_ranges = Vec::with_capacity(regions.len());

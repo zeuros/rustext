@@ -149,7 +149,8 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
     (`DiffEditor::hunk_actions`, `DiffResponse::hunk_action`, D44)
   - [x] `Keymap::handles(modifiers, key)`: whether a focused editor takes a key, asked by the host
     before its own shortcut
-  - [ ] Conflict-marker parsing (with `conflict-marker-size`) into `MergeRegion`s
+  - [x] Conflict-marker parsing (with `conflict-marker-size`) into `MergeRegion`s
+    (`parse_conflict_markers`, `MergeDocument::with_regions`, D48)
   - [x] Per-line merge picks (`LinePicks`, `MergeDocument::pick_line`, a check box per conflict line; D45)
   - [x] `MergeDocument::set_region_text` and a note on a conflict (a code lens above the region,
     `MergeResponse::clicked_note`; D47)
@@ -183,10 +184,14 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M16 in order (P0: conflict-marker parsing into `MergeRegion`s). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
+**Next**: M16 in order (P0 done; P1: a font family in `ViewConfig`). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- `rustext_diff::parse_conflict_markers`: a file with Git's conflict markers (any
+  `conflict-marker-size`, diff3 and zdiff3 base sections) read into a merge that
+  `MergeDocument::with_regions` opens; checked against `git merge-file --ours/--theirs/--union`
+  (D48). The playground opens one with `--merge <file>`.
 - `MergeDocument::set_region_text`: the host's text for a region, one undoable edit that leaves
   the user's cursor where it was, the region decided as `RegionChoice::Text` (next to
   `Resolution` and `Lines`, now public); `set_region_note` shows a note as a code lens above the
@@ -288,7 +293,7 @@ after each item so the user can compact.
 - Another agent's worktrees live in `.claude/worktrees/` (ignored): don't commit them.
 
 **How to verify visually**: `scripts/screenshot.sh <png> [file] [--showcase | --find x |
---page diff | --page merge | --inline | --diff old new | --blame | --wrap N | --complete |
+--page diff | --page merge | --merge conflicted | --inline | --diff old new | --blame | --wrap N | --complete |
 --minimap | --scroll N | --code-lens | --bracket-guides]`, then look at the PNG.
 Performance: `cargo test --release -p rustext-egui --test performance -- --ignored
 --nocapture` (numbers in D19).

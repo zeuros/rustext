@@ -184,6 +184,14 @@ document.set_region_note(conflict, "Suggested by AI: click for its reasoning");
 ```
 
 Conflicts follow git's rules (checked against `git merge-file` on 300 generated cases).
+
+Without the three stages at hand, open the working-tree file from its conflict markers (D48):
+
+```rust
+let marked = rustext_diff::parse_conflict_markers(&file_text, marker_size)?; // conflict-marker-size
+let mut document = MergeDocument::with_regions(marked.input, marked.regions);
+// marked.labels[i] holds conflict i's `<<<<<<< HEAD` / `>>>>>>> feature` labels.
+```
 `rustext_diff::merge::text_with_conflict_markers` writes git's `<<<<<<<` form when needed.
 
 Conflicts can also be resolved line by line, as GitCraft's merge tool does: a check box in front

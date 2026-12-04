@@ -80,6 +80,8 @@ impl eframe::App for Playground {
 struct Arguments {
     file: Option<String>,
     diff_files: Option<(String, String)>,
+    /// A file with conflict markers for the merge page.
+    merge_file: Option<String>,
     page: Page,
     inline: bool,
     find: Option<String>,
@@ -101,6 +103,7 @@ fn parse_arguments() -> Arguments {
     let mut arguments = Arguments {
         file: None,
         diff_files: None,
+        merge_file: None,
         page: Page::Editor,
         inline: false,
         find: None,
@@ -125,6 +128,10 @@ fn parse_arguments() -> Arguments {
                     arguments.diff_files = Some((old, new));
                     arguments.page = Page::Diff;
                 }
+            }
+            "--merge" => {
+                arguments.merge_file = raw.next();
+                arguments.page = Page::Merge;
             }
             "--find" => arguments.find = raw.next(),
             "--goto" => arguments.goto = raw.next(),
@@ -170,6 +177,7 @@ fn main() -> eframe::Result {
         Some((old_path, new_path)) => (new_path.clone(), read(old_path), read(new_path)),
         None => ("sample.rs".to_string(), SAMPLE.to_string(), diff_page::edited_sample(SAMPLE)),
     };
+    let merge_file = arguments.merge_file.as_ref().map(|path| (path.clone(), read(path)));
     let renderer = if std::env::var("RUSTEXT_RENDERER").as_deref() == Ok("wgpu") {
         eframe::Renderer::Wgpu
     } else {
@@ -258,7 +266,7 @@ fn main() -> eframe::Result {
                     }
                     diff_page
                 },
-                merge_page: MergePage::new(&languages, &theme_choice),
+                merge_page: MergePage::new(&languages, &theme_choice, merge_file),
                 theme_choice,
                 keymap: Keymap::vscode(),
             }))

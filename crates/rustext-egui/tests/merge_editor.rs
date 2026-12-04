@@ -128,3 +128,19 @@ fn click_at(harness: &mut Harness<'static, Fixture>, pos: egui::Pos2) {
     }
     harness.run();
 }
+
+#[test]
+fn a_file_with_conflict_markers_opens_with_its_conflicts_unresolved() {
+    let marked = rustext_diff::parse_conflict_markers(
+        "a\n<<<<<<< HEAD\nours\n||||||| base\nx\n=======\ntheirs\n>>>>>>> feature\nb\n",
+        rustext_diff::DEFAULT_CONFLICT_MARKER_SIZE,
+    )
+    .unwrap();
+
+    let mut document = MergeDocument::with_regions(marked.input, marked.regions);
+
+    assert_eq!(document.unresolved_conflict_count(), 1);
+    assert_eq!(document.result_text(), "a\nx\nb\n");
+    document.accept_all(rustext_diff::merge::Resolution::Theirs);
+    assert_eq!(document.result_text(), "a\ntheirs\nb\n");
+}

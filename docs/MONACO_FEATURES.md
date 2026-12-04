@@ -246,6 +246,7 @@ All `languages.register*Provider`. Design here: see DECISIONS D9.
 | Hunk / line patch building (gitgud) | not in Monaco, gitgud's `monaco-patch-builder.ts` | P0 | done |
 | Hunk headers with the host's actions | not in Monaco (gitgud used the context menu) | P0 | done (`DiffEditor::hunk_actions`, `DiffResponse::hunk_action`, D44) |
 | Three-way merge editor | not in standalone Monaco, gitgud's `merge-editor`; per-line picks (GitCraft) | P1 | done |
+| Merge from a file with conflict markers | not in Monaco, GitCraft's `conflict.rs`; `parse_conflict_markers` (D48) | P0 | done |
 
 ## 12. Theming
 

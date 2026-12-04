@@ -745,6 +745,28 @@ its own, follows the region through edits, and a click on it is `MergeResponse::
 with the region's index, so the host can offer the AI's reasoning, accept or retry. Notes stay
 until the host clears them: only the host knows whether a later `accept` makes its note stale.
 
+## D48. A file with conflict markers read back as a merge
+
+GitCraft opens its merge tool on the working-tree file when the three blobs aren't at hand.
+`rustext_diff::parse_conflict_markers(text, marker_size)` reads Git's markers into the
+`MergeInput` and `MergeRegion`s `MergeDocument::with_regions` takes, plus each conflict's labels.
+
+- Lines outside conflicts are one unchanged region in all three texts; a conflict's sections go
+  to their own text. Without a `|||||||` section (Git's default `merge` style) the conflict's
+  base is empty, so its default resolution (`Base`) shows nothing until someone picks; with
+  `diff3` / `zdiff3` it is the ancestor's lines.
+- A marker is exactly `marker_size` characters (the file's `conflict-marker-size` attribute, which
+  the host reads with `git check-attr`; 0 means Git's 7) then whitespace or the end of the line, as
+  Git's rerere reads them, so longer runs stay text. `=======` and `|||||||` outside a conflict are
+  text too (a Markdown heading underline).
+- Markers out of order or a conflict without its `>>>>>>>` are an error with the line, not text:
+  the marker size is wrong or the file was edited by hand, and guessing would lose lines.
+- Conflicts stay conflicts even when both sides are equal: the file says so.
+- `tests/git_merge_file.rs` reads real `git merge-file` output (default style, `--diff3`,
+  `--zdiff3`, marker sizes 7 and 10, with a `=======` line in the texts) and checks the conflict
+  count and that resolving every conflict as ours, theirs, or both gives Git's `--ours`,
+  `--theirs` and `--union` text.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

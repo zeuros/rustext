@@ -18,7 +18,7 @@ Start here, in this order:
   `scripts/file_size_baseline.txt` may only shrink; after splitting one, run it with `--baseline`.
 - Scripted edits (python `str.replace`) must assert the old text is present: rustfmt reflows long
   lines, and a silent no-op replacement has already lost two edits in this repository.
-- `cargo run -p rustext-demo --release`: the playground app. `-- <file>` opens a file; `-- --diff <old> <new>` a diff.
+- `cargo run -p rustext-demo --release`: the playground app. `-- <file>` opens a file; `-- --diff <old> <new>` a diff; `-- --merge <file>` a file with conflict markers.
 - Screenshots without touching the desktop: run the demo on a private Xvfb
   (`scripts/screenshot.sh <out.png> [demo args…]`), then read the PNG.
 - Widget tests use `egui_kittest` (headless, no GPU).
