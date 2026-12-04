@@ -32,6 +32,13 @@ fn integration_guide_snippets_work() {
     let languages = LanguageRegistry::new();
     let language = languages.detect("src/main.rs", "");
     let highlighter = || SyntaxHighlighter::new(&languages, language.clone(), SyntaxTheme::dark_modern());
+    // The merge editor opened from a file with conflict markers.
+    let (file_text, marker_size) = ("<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feature\n", 7);
+    let marked = rustext_diff::parse_conflict_markers(file_text, marker_size).unwrap();
+    let marked_document = MergeDocument::with_regions(marked.input, marked.regions);
+    assert_eq!(marked_document.unresolved_conflict_count(), 1);
+    assert_eq!(marked.labels[0].ours, "HEAD");
+
     let mut diff = DiffDocument::new("fn a() {}\nfn b() {}\n", "fn a() {}\nfn c() {}\n");
     diff.go_to_change(true);
     let gitgud = Gitgud {
