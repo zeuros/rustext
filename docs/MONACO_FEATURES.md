@@ -245,7 +245,7 @@ All `languages.register*Provider`. Design here: see DECISIONS D9.
 | Multi-file diff | `createMultiFileDiffEditor` | P2 | todo |
 | Hunk / line patch building (gitgud) | not in Monaco, gitgud's `monaco-patch-builder.ts` | P0 | done |
 | Hunk headers with the host's actions | not in Monaco (gitgud used the context menu) | P0 | done (`DiffEditor::hunk_actions`, `DiffResponse::hunk_action`, D44) |
-| Three-way merge editor | not in standalone Monaco, gitgud's `merge-editor` | P1 | done |
+| Three-way merge editor | not in standalone Monaco, gitgud's `merge-editor`; per-line picks (GitCraft) | P1 | done |
 
 ## 12. Theming
 

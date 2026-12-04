@@ -37,6 +37,78 @@ pub enum Resolution {
     TheirsThenOurs,
 }
 
+/// One side of a merge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MergeSide {
+    Ours,
+    Theirs,
+}
+
+/// Lines picked in a region, one flag per line of each side: the region becomes the picked
+/// lines of ours, then the picked lines of theirs, each in their order (GitCraft's check box
+/// per line). Nothing picked makes the region empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct LinePicks {
+    pub ours: Vec<bool>,
+    pub theirs: Vec<bool>,
+}
+
+impl LinePicks {
+    /// No line of the region picked.
+    pub fn none(region: &MergeRegion) -> Self {
+        Self { ours: vec![false; region.ours.len()], theirs: vec![false; region.theirs.len()] }
+    }
+
+    /// The picks a resolution amounts to; `Base` and `TheirsThenOurs` are none.
+    pub fn of_resolution(region: &MergeRegion, resolution: Resolution) -> Option<Self> {
+        let (ours, theirs) = match resolution {
+            Resolution::Ours => (true, false),
+            Resolution::Theirs => (false, true),
+            Resolution::OursThenTheirs => (true, true),
+            Resolution::Base | Resolution::TheirsThenOurs => return None,
+        };
+        Some(Self { ours: vec![ours; region.ours.len()], theirs: vec![theirs; region.theirs.len()] })
+    }
+
+    /// The resolution these picks amount to, if any.
+    pub fn as_resolution(&self, region: &MergeRegion) -> Option<Resolution> {
+        [Resolution::Ours, Resolution::Theirs, Resolution::OursThenTheirs]
+            .into_iter()
+            .find(|&resolution| Self::of_resolution(region, resolution).as_ref() == Some(self))
+    }
+
+    pub fn side(&self, side: MergeSide) -> &[bool] {
+        match side {
+            MergeSide::Ours => &self.ours,
+            MergeSide::Theirs => &self.theirs,
+        }
+    }
+
+    /// Picks or unpicks a line (its index in the region's lines of that side); an index past
+    /// them changes nothing.
+    pub fn set(&mut self, side: MergeSide, line_index: usize, picked: bool) {
+        let flags = match side {
+            MergeSide::Ours => &mut self.ours,
+            MergeSide::Theirs => &mut self.theirs,
+        };
+        if let Some(flag) = flags.get_mut(line_index) {
+            *flag = picked;
+        }
+    }
+}
+
+/// What a region becomes with picked lines: ours' picked lines, then theirs', with a line
+/// break added after a picked last line that lacks one when another line follows.
+pub fn picked_lines(input: &MergeInput, region: &MergeRegion, picks: &LinePicks) -> String {
+    let picked = |text: &Text, range: LineRange, flags: &[bool]| -> Vec<String> {
+        range.iter().zip(flags).filter(|(_, picked)| **picked).map(|(line, _)| raw_line(text, line)).collect()
+    };
+    picked(&input.ours, region.ours, &picks.ours)
+        .into_iter()
+        .chain(picked(&input.theirs, region.theirs, &picks.theirs))
+        .fold(String::new(), with_line_break_between)
+}
+
 impl RegionKind {
     /// Non-conflicting changes are taken; a conflict keeps the base until someone decides.
     pub fn default_resolution(self) -> Resolution {
@@ -271,6 +343,46 @@ mod tests {
         let marked = text_with_conflict_markers(&input, &regions, "HEAD", "feature");
 
         assert_eq!(marked, "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feature\n");
+    }
+
+    #[test]
+    fn picked_lines_take_ours_then_theirs_in_order() {
+        let input = input("x\n", "o1\no2\no3\n", "t1\nt2\n");
+        let conflict = merge_regions(&input)[0];
+        let picks = LinePicks { ours: vec![true, false, true], theirs: vec![false, true] };
+
+        assert_eq!(picked_lines(&input, &conflict, &picks), "o1\no3\nt2\n");
+    }
+
+    #[test]
+    fn picking_nothing_empties_the_region() {
+        let input = input("a\nx\n", "a\nours\n", "a\ntheirs\n");
+        let conflict = merge_regions(&input)[1];
+
+        assert_eq!(picked_lines(&input, &conflict, &LinePicks::none(&conflict)), "");
+    }
+
+    #[test]
+    fn a_picked_last_line_without_line_break_gets_one_before_the_next_pick() {
+        let input = input("a\nx", "a\nours", "a\ntheirs");
+        let conflict = merge_regions(&input)[1];
+        let picks = LinePicks { ours: vec![true], theirs: vec![true] };
+
+        assert_eq!(picked_lines(&input, &conflict, &picks), "ours\ntheirs");
+    }
+
+    #[test]
+    fn picks_of_whole_sides_are_the_matching_resolution() {
+        let input = input("x\n", "o1\no2\n", "t1\n");
+        let conflict = merge_regions(&input)[0];
+
+        for resolution in [Resolution::Ours, Resolution::Theirs, Resolution::OursThenTheirs] {
+            let picks = LinePicks::of_resolution(&conflict, resolution).unwrap();
+            assert_eq!(picks.as_resolution(&conflict), Some(resolution));
+            assert_eq!(picked_lines(&input, &conflict, &picks), resolved_region(&input, &conflict, resolution));
+        }
+        let mixed = LinePicks { ours: vec![true, false], theirs: vec![true] };
+        assert_eq!(mixed.as_resolution(&conflict), None);
     }
 
     #[test]

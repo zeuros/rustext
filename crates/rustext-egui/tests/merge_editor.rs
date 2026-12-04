@@ -5,6 +5,8 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use rustext_egui::{EditorTheme, Keymap, MergeDocument, MergeEditor, ViewConfig};
 
+const WIDTH: f32 = 1100.0;
+
 struct Fixture {
     document: MergeDocument,
     view_config: ViewConfig,
@@ -19,7 +21,7 @@ fn harness(base: &str, ours: &str, theirs: &str) -> Harness<'static, Fixture> {
         theme: EditorTheme::dark(),
         keymap: Keymap::vscode(),
     };
-    let mut harness = Harness::builder().with_size(Vec2::new(1100.0, 600.0)).with_step_dt(1.0 / 60.0).build_ui_state(
+    let mut harness = Harness::builder().with_size(Vec2::new(WIDTH, 600.0)).with_step_dt(1.0 / 60.0).build_ui_state(
         |ui, fixture: &mut Fixture| {
             MergeEditor::new(&mut fixture.document, &fixture.view_config, &fixture.theme, &fixture.keymap).show(ui);
         },
@@ -69,4 +71,33 @@ fn the_result_scrolls_with_the_inputs_and_settles() {
     harness.run();
     let inputs_scroll = harness.state().document.theirs_view.scroll_offset.y;
     assert!((inputs_scroll - 30.0 * row_height).abs() < 1.0, "inputs scrolled to {inputs_scroll}");
+}
+
+#[test]
+fn clicking_a_conflict_lines_check_box_picks_it() {
+    let mut harness = harness("a\nx\nb\n", "a\no1\no2\nb\n", "a\nt1\nb\n");
+    let geometry = harness.state().document.theirs_view.geometry().unwrap();
+    // Theirs starts right of the middle; its glyph margin is one row wide.
+    let check_box =
+        egui::pos2(WIDTH / 2.0 + 1.0 + geometry.row_height / 2.0, geometry.row_top(1) + geometry.row_height / 2.0);
+
+    click_at(&mut harness, check_box);
+    assert_eq!(harness.state().document.result_text(), "a\nt1\nb\n");
+
+    click_at(&mut harness, check_box);
+    assert_eq!(harness.state().document.result_text(), "a\nb\n");
+}
+
+fn click_at(harness: &mut Harness<'static, Fixture>, pos: egui::Pos2) {
+    harness.event(egui::Event::PointerMoved(pos));
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.step();
+    }
+    harness.run();
 }

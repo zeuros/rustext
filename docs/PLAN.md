@@ -150,7 +150,7 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
   - [x] `Keymap::handles(modifiers, key)`: whether a focused editor takes a key, asked by the host
     before its own shortcut
   - [ ] Conflict-marker parsing (with `conflict-marker-size`) into `MergeRegion`s
-  - [ ] Per-line merge picks
+  - [x] Per-line merge picks (`LinePicks`, `MergeDocument::pick_line`, a check box per conflict line; D45)
   - [ ] `MergeDocument::set_region_text` and a note on a conflict
 - P1
   - [ ] A font family in `ViewConfig`
@@ -180,10 +180,13 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M16 in order (P0: `Keymap::handles(modifiers, key)`). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
+**Next**: M16 in order (P0: conflict-marker parsing into `MergeRegion`s). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- Per-line merge picks: `rustext_diff::merge::LinePicks` (ours' picked lines, then theirs'),
+  `MergeDocument::pick_line` / `accept_lines` / `line_picks`, and a check box in the inputs'
+  glyph margin of each conflict line; `merge_editor` split into the document and the widget (D45).
 - `Keymap::handles(modifiers, key)`: a host asks whether the focused editor takes a key (bound,
   or the start of a sequence) before running its own shortcut; while `pending_chords` is not
   empty the editor takes every key.

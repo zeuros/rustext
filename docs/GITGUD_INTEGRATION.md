@@ -176,6 +176,11 @@ MergeEditor::new(&mut document, &view_config, &theme, &keymap)
 Conflicts follow git's rules (checked against `git merge-file` on 300 generated cases).
 `rustext_diff::merge::text_with_conflict_markers` writes git's `<<<<<<<` form when needed.
 
+Conflicts can also be resolved line by line, as GitCraft's merge tool does: a check box in front
+of each conflict line of both inputs, or from code
+`document.pick_line(region_index, MergeSide::Theirs, line_index, true)`; the region becomes
+ours' picked lines then theirs' (D45).
+
 ## Themes
 
 gitgud: `defineTheme('gitgud-light' | 'gitgud-dark', …)` and a global `setTheme`.

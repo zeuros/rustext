@@ -687,6 +687,26 @@ gitgud added its actions to the context menu, a step away from the hunk they act
 - `Collapsing::hunk_headers` asks the layouts for the header rows: they are part of what the
   rows were built from, as the folds are.
 
+## D45. Per-line merge picks are a choice beside resolutions
+
+GitCraft's merge tool resolves a conflict line by line, with a check box per line of each side
+(`Pick { a: Vec<bool>, b: Vec<bool> }`). rustext keeps that as `rustext_diff::merge::LinePicks`
+(one flag per line of each side), and `MergeDocument` stores either a `Resolution` or picks per
+region.
+
+- The region becomes ours' picked lines, then theirs', each in their order, as GitCraft writes
+  it. A picked last line without a line break gets one when a picked line follows it.
+- Nothing picked is a decision: the region becomes empty, and the conflict counts as resolved.
+  `Base` puts the base back.
+- `Resolution` stays `Copy` and unchanged. Picks taking whole sides are stored as that
+  resolution (`Ours`, `Theirs`, `OursThenTheirs`), so the toolbar shows it chosen, and
+  `line_picks` reports such a resolution as its picks: unticking one line after "Accept ours"
+  keeps the other lines of ours. `Base` and `TheirsThenOurs` have no picks; a pick after them
+  starts from none.
+- The widget draws the check boxes in the inputs' glyph margin, over the editor (a click there
+  is a `MouseTarget::GlyphMargin`), and colours picked lines as resolved. Only conflicts get
+  check boxes; the API takes any region.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |
