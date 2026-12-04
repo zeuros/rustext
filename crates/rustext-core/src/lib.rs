@@ -2,6 +2,7 @@
 //! commands. See `docs/DECISIONS.md` at the repository root for the design.
 
 pub mod change;
+pub mod clipboard;
 pub mod comment;
 pub mod config;
 pub mod cursors;

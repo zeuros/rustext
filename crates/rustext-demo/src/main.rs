@@ -18,6 +18,7 @@ mod diff_page;
 mod documents;
 mod editor_page;
 mod merge_page;
+mod rich_clipboard;
 mod shortcuts;
 mod theme_choice;
 

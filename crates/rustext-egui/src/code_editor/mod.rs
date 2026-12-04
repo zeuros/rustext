@@ -9,6 +9,7 @@
 
 mod accessibility;
 mod assist;
+mod clipboard;
 mod code_actions;
 mod code_lens;
 mod completion;
@@ -23,20 +24,21 @@ mod minimap;
 mod navigation;
 mod paint;
 mod palette;
+mod response;
 mod smart_select;
 mod structure;
 mod unicode;
 mod whitespace;
 pub(crate) mod wrapping;
 
-use egui::{CursorIcon, EventFilter, FontId, Pos2, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
+use egui::{CursorIcon, EventFilter, FontId, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
 use rustext_core::decoration::{Decoration, DecorationKind};
 use rustext_core::display::{DisplayLayout, RowContent};
 use rustext_core::services::{CodeLens, Location};
 use rustext_core::style::{LineStyler, Rgba};
 use rustext_core::{EditorState, Outcome, Position, Text};
 
-use crate::keymap::{Action, KeyChord, Keymap};
+use crate::keymap::{KeyChord, Keymap};
 use crate::theme::EditorTheme;
 
 pub use assist::{RenameState, SignatureState};
@@ -48,6 +50,7 @@ pub use find::{FindState, GoToLineState, parse_line_and_column};
 pub use folding::FoldState;
 pub use layout::{to_color, to_rgba};
 pub use palette::PaletteState;
+pub use response::EditorResponse;
 
 /// How a mouse drag extends the selection.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -249,25 +252,6 @@ pub enum MouseTarget {
     Scrollbar,
 }
 
-pub struct EditorResponse {
-    pub response: Response,
-    pub outcome: Outcome,
-    /// What the primary button was pressed on this frame.
-    pub pressed: Option<MouseTarget>,
-    pub hovered: Option<MouseTarget>,
-    /// An action the widget doesn't handle itself (find, go to line, folding…), for the
-    /// application or a wrapping widget.
-    pub unhandled_actions: Vec<Action>,
-    /// The index (in the slice given to `code_lenses`) of the code lens clicked this frame.
-    pub clicked_code_lens: Option<usize>,
-    /// A command of the language services the user asked for (a click on one of their code
-    /// lenses): the application runs it.
-    pub service_command: Option<rustext_core::services::ServiceCommand>,
-    /// A definition or reference in another document the user went to: the application opens
-    /// it (the editor shows one document).
-    pub open_request: Option<Location>,
-}
-
 pub use rustext_core::services::Severity;
 
 /// A diagnostic (Monaco's marker) as a decoration: a squiggle in the severity's color, an
@@ -341,6 +325,8 @@ pub struct CodeEditor<'a> {
     last_typed_char: Option<char>,
     /// Overrides `ViewConfig::aria_label` (each side of a diff has its own name).
     aria_label: Option<String>,
+    /// The HTML of this frame's copy, for `EditorResponse::copied_html`.
+    copied_html: Option<String>,
 }
 
 const MINIMAP_WIDTH: f32 = 90.0;
@@ -416,6 +402,7 @@ impl<'a> CodeEditor<'a> {
             typed_this_frame: String::new(),
             last_typed_char: None,
             aria_label: None,
+            copied_html: None,
         }
     }
 
@@ -677,6 +664,7 @@ impl<'a> CodeEditor<'a> {
             clicked_code_lens,
             service_command,
             open_request,
+            copied_html: self.copied_html.take(),
         }
     }
 

@@ -36,6 +36,8 @@ nucleo-matcher = "0.3"
 egui = { version = "0.37", default-features = false }
 eframe = "0.37"
 rfd = "0.18"
+# HTML on the clipboard, which egui's clipboard can't hold (the playground's coloured copy).
+arboard = { version = "3", default-features = false }
 ignore = "0.4"
 tempfile = "3"
 egui_kittest = "0.37"

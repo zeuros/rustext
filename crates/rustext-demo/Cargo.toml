@@ -18,6 +18,7 @@ rustext-workspace.workspace = true
 egui.workspace = true
 eframe = { workspace = true, features = ["glow", "persistence", "__screenshot"] }
 rfd.workspace = true
+arboard.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

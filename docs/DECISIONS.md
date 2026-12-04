@@ -707,6 +707,26 @@ region.
   is a `MouseTarget::GlyphMargin`), and colours picked lines as resolved. Only conflicts get
   check boxes; the API takes any region.
 
+## D46. Copy as coloured HTML goes through the host
+
+egui's clipboard takes plain text only (`OutputCommand::CopyText`), so the editor can't put
+`text/html` there itself. With `ViewConfig::copy_with_syntax_highlighting`, a copy or cut
+doesn't write egui's clipboard: the host gets the plain text in `outcome.clipboard` and the HTML
+in `EditorResponse::copied_html`, and writes both (arboard's `set_html` in the playground).
+Writing egui's clipboard as well would not do: egui applies its copy after the host's frame
+and would replace the HTML.
+
+- Off by default, unlike Monaco's `copyWithSyntaxHighlighting`: with it on, a host that ignores
+  the response copies nothing.
+- The HTML is built in rustext-core (`clipboard::styled_html`) from the styler's spans, so it
+  is tested without egui: a `<div>` with the theme's foreground and background and
+  `white-space: pre`, one `<div>` per line, a `<span>` per styled run. Bracket pair colors and
+  decorations are left out: a paste shows the code's syntax, not the editor's marks.
+- Past `copy_html_max_chars` (256K chars by default, GitCraft's 256 KB) only the plain text is
+  copied: styling every line of a huge copy would stall the frame, and pastes of that size
+  aren't read as formatted code.
+- The HTML is built before the command runs, so a cut gets the text it deletes.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

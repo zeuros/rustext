@@ -10,6 +10,7 @@ use rustext_egui::code_editor::{CursorStyle, LineNumbers, WhitespaceRendering, W
 use rustext_egui::{CodeEditor, EditorView, Keymap, ViewConfig};
 use rustext_syntax::{LanguageRegistry, SyntaxHighlighter};
 
+use crate::rich_clipboard::RichClipboard;
 use crate::theme_choice::ThemeChoice;
 
 mod problems;
@@ -38,6 +39,7 @@ pub struct EditorPage {
     language_server: Option<String>,
     /// The last build's problems in this tab's file.
     problems: Vec<rustext_workspace::Problem>,
+    clipboard: RichClipboard,
 }
 
 impl EditorPage {
@@ -148,7 +150,8 @@ impl EditorPage {
         let language = languages.detect(&file_name, &text.line_content(0));
         let mut state = EditorState::with_text(text).with_config(config).with_language(language.configuration.clone());
         let mut view = EditorView::default();
-        let mut view_config = ViewConfig { rulers: vec![100], ..ViewConfig::default() };
+        let mut view_config =
+            ViewConfig { rulers: vec![100], copy_with_syntax_highlighting: true, ..ViewConfig::default() };
         if showcase {
             let text = state.text().clone();
             let bracket_offset = text.offset(rustext_core::Position::new(5, 57));
@@ -179,6 +182,7 @@ impl EditorPage {
             services: Box::new(rustext_core::services::WordCompletions::default()),
             language_server: None,
             problems: Vec::new(),
+            clipboard: RichClipboard::default(),
         }
     }
 
@@ -275,6 +279,11 @@ impl EditorPage {
             }
             if let Some(command) = &response.service_command {
                 self.last_action = format!("run {} {} ({})", command.name, command.arguments, command.title);
+            }
+            if let Some(copied) = &response.outcome.clipboard
+                && self.view_config.copy_with_syntax_highlighting
+            {
+                self.clipboard.write(ui.ctx(), &copied.text, response.copied_html.as_deref());
             }
             if response.outcome.rejected_read_only {
                 self.last_action = "Cannot edit in read-only editor".into();
@@ -380,6 +389,7 @@ impl EditorPage {
         ui.checkbox(&mut self.shows_diagnostics, "Diagnostics demo (F8)");
         ui.checkbox(&mut self.shows_blame, "Blame demo");
         ui.checkbox(&mut self.shows_code_lenses, "Code lens demo");
+        ui.checkbox(&mut self.view_config.copy_with_syntax_highlighting, "Copy as coloured HTML");
         let mut language_name = self.highlighter.language().name.clone();
         egui::ComboBox::from_label("Language").selected_text(&language_name).height(400.0).show_ui(ui, |ui| {
             for name in self.languages.names() {

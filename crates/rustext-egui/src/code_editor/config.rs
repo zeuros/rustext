@@ -88,6 +88,12 @@ pub struct ViewConfig {
     pub unfold_on_click_after_end_of_line: bool,
     /// Which invisible and ambiguous characters are boxed (Monaco's `unicodeHighlight`, D32).
     pub unicode_highlight: UnicodeHighlight,
+    /// Copy and cut leave the clipboard to the host and give it the copied text as coloured
+    /// HTML too (`EditorResponse::copied_html`; Monaco's `copyWithSyntaxHighlighting`). Off by
+    /// default: egui's clipboard takes plain text only, so the host has to write both.
+    pub copy_with_syntax_highlighting: bool,
+    /// Copies of more chars than this get no HTML (its spans would be heavy to paste).
+    pub copy_html_max_chars: usize,
     pub scrollbar_width: f32,
     /// Alt + wheel scrolls this many times faster.
     pub fast_scroll_sensitivity: f32,
@@ -153,6 +159,8 @@ impl Default for ViewConfig {
             max_rendered_line_chars: 10_000,
             unfold_on_click_after_end_of_line: false,
             unicode_highlight: UnicodeHighlight::default(),
+            copy_with_syntax_highlighting: false,
+            copy_html_max_chars: 256 * 1024,
             scrollbar_width: 14.0,
             fast_scroll_sensitivity: 5.0,
             mouse_wheel_zoom: true,

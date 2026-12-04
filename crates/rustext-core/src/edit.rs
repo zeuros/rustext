@@ -2,6 +2,7 @@
 //! `Transaction` to apply, or `None` when there is nothing to do (D7).
 
 use crate::change::{Bias, Change, ChangeSet};
+pub use crate::clipboard::{ClipboardContent, copied_content};
 use crate::config::{AutoClosing, EditingConfig, LanguageConfiguration};
 use crate::history::EditKind;
 use crate::indentation::leading_whitespace;
@@ -379,38 +380,6 @@ fn line_start_transaction(context: &EditContext, changes: ChangeSet) -> Option<T
         )
     });
     Some(Transaction { changes, selections, kind: EditKind::Other, auto_closed_offsets: Vec::new() })
-}
-
-/// What a copy or cut puts on the clipboard. `is_whole_lines` marks a copy of whole lines made
-/// with empty selections: pasting it with an empty selection inserts it above the cursor's line.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ClipboardContent {
-    pub text: String,
-    pub is_whole_lines: bool,
-}
-
-/// The text a copy takes: the selections joined with line breaks, or the cursors' whole lines.
-pub fn copied_content(context: &EditContext) -> Option<ClipboardContent> {
-    let text = context.text;
-    let line_ending = text.line_ending().as_str();
-    let all_empty = context.selections.iter().all(Selection::is_empty);
-    if all_empty && !context.config.empty_selection_clipboard {
-        return None;
-    }
-    if all_empty {
-        let lines = covered_lines(text, context.selections)
-            .into_iter()
-            .map(|line| text.line_content(line) + line_ending)
-            .collect();
-        return Some(ClipboardContent { text: lines, is_whole_lines: true });
-    }
-    let parts: Vec<String> = context
-        .selections
-        .iter()
-        .filter(|selection| !selection.is_empty())
-        .map(|selection| text.slice(selection.start(), selection.end()))
-        .collect();
-    Some(ClipboardContent { text: parts.join(line_ending), is_whole_lines: false })
 }
 
 /// Cut: deletes what `copied_content` takes (whole lines for empty selections).

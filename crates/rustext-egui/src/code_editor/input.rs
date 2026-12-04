@@ -340,14 +340,6 @@ impl CodeEditor<'_> {
         }
     }
 
-    fn copy(&mut self, ui: &Ui, outcome: &mut Outcome, command: Command) {
-        let result = self.state.execute(command);
-        if let Some(clipboard) = &result.clipboard {
-            ui.ctx().copy_text(clipboard.text.clone());
-        }
-        *outcome = std::mem::take(outcome).merged(result);
-    }
-
     #[expect(clippy::too_many_arguments, reason = "predates the complexity lints (D28)")]
     fn key_pressed(
         &mut self,

@@ -88,7 +88,7 @@ From `../gitgud/src/app/components/monaco-editor-view`, `merge-editor` and `file
 | Case transforms | `transformToUppercase/Lowercase/Titlecase/Snakecase/Camelcase/Kebabcase/Pascalcase` | P1 | done |
 | Trim trailing whitespace | `editor.action.trimTrailingWhitespace` | P1 | done |
 | Insert final newline | contrib `insertFinalNewLine` | P2 | done: `Command::InsertFinalNewline`, in the palette (no key, as in VS Code); the application runs it before saving if it wants |
-| Clipboard | `clipboardCopyAction`, `Cut`, `Paste`, `emptySelectionClipboard` (copy whole line), `multiCursorPaste` (spread), `copyWithSyntaxHighlighting` | P0 | done |
+| Clipboard | `clipboardCopyAction`, `Cut`, `Paste`, `emptySelectionClipboard` (copy whole line), `multiCursorPaste` (spread), `copyWithSyntaxHighlighting` | P0 | done; the HTML copy goes through the host (D46) |
 | Overtype mode (Insert key) | `overtypeCursorStyle`, `overtypeOnPaste` | P2 | todo |
 | In-place replace (cycle true/false…) | `inPlaceReplace.up/down` | P3 | todo |
 | Read-only + message | `readOnly`, `readOnlyMessage`, `onDidAttemptReadOnlyEdit` | P0 | done |
@@ -182,7 +182,7 @@ From `../gitgud/src/app/components/monaco-editor-view`, `merge-editor` and `file
 | Language registry and detection | `register`, `getLanguages`, `onLanguage` (by extension, filename, first line) | P0 | done |
 | Custom tokenizer | `setTokensProvider` (`IState`, line-by-line) | P2 | todo |
 | Semantic tokens | `registerDocumentSemanticTokensProvider` | P3 | todo |
-| Standalone colorize (to HTML) | `colorize`, `colorizeElement`, `colorizeModelLine`, `tokenize` | P2 | todo |
+| Standalone colorize (to HTML) | `colorize`, `colorizeElement`, `colorizeModelLine`, `tokenize` | P2 | partial: `clipboard::styled_html` colors ranges of a text with a styler (D46) |
 | Embedded languages (script in HTML, fenced code in Markdown) | Monarch `nextEmbedded` | P1 | done: tree-sitter layers for HTML's scripts and styles (D29); TextMate embeds for Markdown, Vue, Svelte |
 | Inspect tokens (debug) | `editor.action.inspectTokens` | P2 | todo |
 

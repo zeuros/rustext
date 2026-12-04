@@ -161,7 +161,8 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
 - Fixes
   - [x] Unicode highlight: joiners, variation selectors and tags of a real emoji sequence are not
     invisible characters; the same characters elsewhere still are (D43)
-  - [ ] Copy as coloured HTML
+  - [x] Copy as coloured HTML (`ViewConfig::copy_with_syntax_highlighting`,
+    `EditorResponse::copied_html`; the host writes text and HTML, D46)
   - [ ] A `MergeDocument` revision counter
   - [x] A CI job building against GitCraft's egui patch block — `scripts/check_egui_fork.sh`, CI's `egui-fork` job; the `storytold-egui` feature builds the fork's `IMEOutput` (D37)
 
@@ -171,7 +172,7 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
 
 ## Where to resume
 
-Last updated: 2026-12-04, M14–M16 planned (playground, Sublime features, GitCraft fit).
+Last updated: 2026-12-04, M16 under way (GitCraft fit).
 
 **State**: M0–M10 done, M11 and M12 mostly done, M13 done (integration guide, performance).
 `scripts/check.sh` green; ~400 tests, including seeded random tests (`random_commands.rs`
@@ -184,6 +185,11 @@ real server. Every feature is a commit on `main`.
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- Copy as coloured HTML (D46): with `ViewConfig::copy_with_syntax_highlighting` a copy or cut
+  leaves the clipboard to the host, giving it the plain text and `EditorResponse::copied_html`
+  (`rustext_core::clipboard::styled_html`, skipped past `copy_html_max_chars`). The playground
+  writes both with arboard. The copy code moved to `rustext_core::clipboard`, `EditorResponse`
+  to `code_editor/response.rs`.
 - Per-line merge picks: `rustext_diff::merge::LinePicks` (ours' picked lines, then theirs'),
   `MergeDocument::pick_line` / `accept_lines` / `line_picks`, and a check box in the inputs'
   glyph margin of each conflict line; `merge_editor` split into the document and the widget (D45).
