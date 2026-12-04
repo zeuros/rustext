@@ -633,6 +633,23 @@ those hunks, or the line numbers it sends to `git apply` stop matching what the 
 - `tests/git_unified.rs` reads real `git diff` output (`-U0`, `-U1`, `-U3`, `-w`) and checks the
   hunks rebuild the new text.
 
+## D42. Picked lines numbered in Git's hunks
+
+`rustext_diff::git_hunk_picks(patch, selection)` numbers a `LineSelection` (rustext's form, with
+lines of the old and new texts) in the Git patch `unified_diff` read: one `GitHunkPick` per Git
+hunk with picked lines, holding the hunk's index and the indices of the picked lines in its body.
+That is what a host building its own partial patches from Git's hunks keeps (GitCraft's
+`picked: (usize, Vec<usize>, usize)`).
+
+- A body counts every line after the `@@` header, context lines and `\ No newline at end of file`
+  lines too, in Git's order: a change's removed lines before its added lines.
+- It reads the patch again rather than keeping Git's hunks in `LineDiff`: rustext's hunks are one
+  per run of changes (D41), and only the host that has the patch needs Git's numbering. Both
+  functions walk the patch with the same code, so they agree on it.
+- Unchanged lines in the selection (a cursor on a context line) pick nothing.
+- `tests/git_unified.rs` checks, on real `git diff` output, that picking every changed line picks
+  exactly the patch's `-` and `+` lines.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

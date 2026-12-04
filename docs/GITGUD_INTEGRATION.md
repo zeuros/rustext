@@ -38,7 +38,9 @@ let response = DiffEditor::new(&mut document, &split, &view_config, &theme, &key
   `DiffDocument::with_diff(old, new, diff)` or `document.set_diff(diff)` (D40). rustext then
   stops diffing, also after edits, until the next `set_diff` or `set_texts`. Git's `git diff`
   of the file becomes that diff with `rustext_diff::unified_diff(&patch, &old, &new, &options)`
-  (D41), which fails when the texts no longer match it.
+  (D41), which fails when the texts no longer match it. The picked lines, numbered as that patch
+  prints them (hunk index, line indices in its body), come from
+  `rustext_diff::git_hunk_picks(&patch, &document.selected_lines())` (D42).
 - The `\r` → `␍` hack is gone: a CRLF ↔ LF change is a change in the diff itself, and
   `ViewConfig::show_carriage_returns` marks the `\r` of CRLF lines with a small `CR`.
 
