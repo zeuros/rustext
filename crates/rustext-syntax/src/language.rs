@@ -200,6 +200,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "all")]
     fn a_file_not_open_gives_its_definitions() {
         let registry = LanguageRegistry::new();
 
@@ -210,6 +211,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "all")]
     fn a_name_two_tags_patterns_match_is_one_definition() {
         let registry = LanguageRegistry::new();
 

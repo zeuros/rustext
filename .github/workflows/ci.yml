@@ -70,6 +70,9 @@ jobs:
       - name: No egui feature enabled by rustext-egui
         run: scripts/egui_features.sh
 
+      - name: Tree-sitter grammars chosen by the host, syntect alone still works
+        run: scripts/grammar_features.sh
+
   # GitCraft builds rustext-egui against storytold's egui fork, with the storytold-egui feature.
   egui-fork:
     needs: changes

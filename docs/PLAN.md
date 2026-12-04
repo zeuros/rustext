@@ -139,7 +139,8 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
 - P0
   - [x] `rustext-egui` depends on `egui = { default-features = false }` (D38, checked by
     `scripts/egui_features.sh`)
-  - [ ] Tree-sitter grammars behind cargo features (one per language, plus `all`)
+  - [x] Tree-sitter grammars behind cargo features (one per language, plus `all`; D39, checked by
+    `scripts/grammar_features.sh`)
   - [ ] `DiffDocument::with_diff` / `set_diff`: a diff supplied by the host
   - [ ] `rustext_diff::unified`: Git's unified hunks to a `LineDiff`
   - [ ] Picked lines in Git's hunk numbering (hunk index, line indices in its body)
@@ -170,10 +171,13 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M16 in order (P0: tree-sitter grammars behind cargo features). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
+**Next**: M16 in order (P0: `DiffDocument::with_diff` / `set_diff`). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- Tree-sitter grammars are rustext-syntax cargo features (one per language, `all` by default);
+  the other rustext crates turn none on, so the host picks; checked by
+  `scripts/grammar_features.sh`, which also tests rustext-syntax without any grammar (D39).
 - rustext-egui turns on no egui feature: `egui = { default-features = false }` in the workspace,
   checked by `scripts/egui_features.sh` (D38).
 - `storytold-egui` feature: rustext-egui builds against GitCraft's egui fork, whose `IMEOutput` gained an owner and a context generation (D37); `scripts/check_egui_fork.sh` and CI's `egui-fork` job hold the fork revision, to keep equal to GitCraft's.

@@ -14,7 +14,8 @@ rust-version = "1.90"
 
 [workspace.dependencies]
 rustext-core = { path = "crates/rustext-core", version = "0.1.2" }
-rustext-syntax = { path = "crates/rustext-syntax", version = "0.1.2" }
+# No grammar from the rustext crates themselves: the host picks them on its own rustext-syntax (D39).
+rustext-syntax = { path = "crates/rustext-syntax", version = "0.1.2", default-features = false }
 rustext-diff = { path = "crates/rustext-diff", version = "0.1.2" }
 rustext-egui = { path = "crates/rustext-egui", version = "0.1.2" }
 rustext-lsp = { path = "crates/rustext-lsp", version = "0.1.2" }

@@ -24,7 +24,9 @@ cursors, IME, find / replace (regex, groups, case, whole word, preserve case), g
 indentation folding, bracket matching, occurrence highlights, indent guides, whitespace
 rendering, VS Code keybindings including chords (Ctrl+K Ctrl+…).
 
-**Viewing**: syntax highlighting for ~200 languages (bat's grammars through syntect),
+**Viewing**: syntax highlighting for ~200 languages (bat's grammars through syntect), with
+tree-sitter for the 18 most common (17 grammars, each a cargo feature of `rustext-syntax`, all
+on by default),
 VS Code-like Dark / Light Modern themes and gitgud's, decorations (backgrounds, borders,
 squiggles, gutter glyphs, line-number colors, overview marks) that follow edits.
 

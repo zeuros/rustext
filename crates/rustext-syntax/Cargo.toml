@@ -14,25 +14,52 @@ rust-version.workspace = true
 rustext-core.workspace = true
 syntect.workspace = true
 tree-sitter = "0.27"
-tree-sitter-bash = "0.25.1"
-tree-sitter-c = "0.24.2"
-tree-sitter-c-sharp = "0.24.0"
-tree-sitter-cpp = "0.23.4"
-tree-sitter-css = "0.25.0"
-tree-sitter-go = "0.25.0"
-tree-sitter-html = "0.23.2"
-tree-sitter-java = "0.23.5"
-tree-sitter-javascript = "0.25.0"
-tree-sitter-json = "0.24.8"
+tree-sitter-bash = { version = "0.25.1", optional = true }
+tree-sitter-c = { version = "0.24.2", optional = true }
+tree-sitter-c-sharp = { version = "0.24.0", optional = true }
+tree-sitter-cpp = { version = "0.23.4", optional = true }
+tree-sitter-css = { version = "0.25.0", optional = true }
+tree-sitter-go = { version = "0.25.0", optional = true }
+tree-sitter-html = { version = "0.23.2", optional = true }
+tree-sitter-java = { version = "0.23.5", optional = true }
+tree-sitter-javascript = { version = "0.25.0", optional = true }
+tree-sitter-json = { version = "0.24.8", optional = true }
 tree-sitter-language = "0.1.9"
-tree-sitter-lua = "0.5.0"
-tree-sitter-python = "0.25.0"
-tree-sitter-ruby = "0.23.1"
-tree-sitter-rust = "0.24.2"
-tree-sitter-toml-ng = "0.7.0"
-tree-sitter-typescript = "0.23.2"
-tree-sitter-yaml = "0.7.2"
+tree-sitter-lua = { version = "0.5.0", optional = true }
+tree-sitter-python = { version = "0.25.0", optional = true }
+tree-sitter-ruby = { version = "0.23.1", optional = true }
+tree-sitter-rust = { version = "0.24.2", optional = true }
+tree-sitter-toml-ng = { version = "0.7.0", optional = true }
+tree-sitter-typescript = { version = "0.23.2", optional = true }
+tree-sitter-yaml = { version = "0.7.2", optional = true }
 two-face.workspace = true
+
+# One feature per bundled tree-sitter grammar (D39). Without any, highlighting is syntect's alone.
+[features]
+default = ["all"]
+all = [
+  "bash", "c", "c-sharp", "cpp", "css", "go", "html", "java", "javascript", "json", "lua", "python",
+  "ruby", "rust", "toml", "typescript", "yaml",
+]
+bash = ["dep:tree-sitter-bash"]
+c = ["dep:tree-sitter-c"]
+c-sharp = ["dep:tree-sitter-c-sharp"]
+# The C++ highlights extend C's.
+cpp = ["dep:tree-sitter-cpp", "dep:tree-sitter-c"]
+css = ["dep:tree-sitter-css"]
+go = ["dep:tree-sitter-go"]
+html = ["dep:tree-sitter-html"]
+java = ["dep:tree-sitter-java"]
+javascript = ["dep:tree-sitter-javascript"]
+json = ["dep:tree-sitter-json"]
+lua = ["dep:tree-sitter-lua"]
+python = ["dep:tree-sitter-python"]
+ruby = ["dep:tree-sitter-ruby"]
+rust = ["dep:tree-sitter-rust"]
+toml = ["dep:tree-sitter-toml-ng"]
+# The TypeScript highlights extend JavaScript's; also TSX.
+typescript = ["dep:tree-sitter-typescript", "dep:tree-sitter-javascript"]
+yaml = ["dep:tree-sitter-yaml"]
 
 [lints]
 workspace = true

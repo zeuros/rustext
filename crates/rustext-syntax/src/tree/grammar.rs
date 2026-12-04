@@ -19,74 +19,173 @@ impl std::fmt::Debug for Grammar {
     }
 }
 
-/// The bundled tree-sitter grammar of a language (by its syntect name): the language, its
-/// highlight queries (the first winning where two capture the same node) and its tags query
-/// (definitions, for Go to Symbol), when the grammar crate has one.
-pub(super) fn grammar_source(language_name: &str) -> Option<(LanguageFn, Vec<&'static str>, Option<&'static str>)> {
-    let javascript = tree_sitter_javascript::HIGHLIGHT_QUERY;
-    let jsx = tree_sitter_javascript::JSX_HIGHLIGHT_QUERY;
-    let typescript = tree_sitter_typescript::HIGHLIGHTS_QUERY;
-    Some(match language_name {
-        "Rust" => {
-            (tree_sitter_rust::LANGUAGE, vec![tree_sitter_rust::HIGHLIGHTS_QUERY], Some(tree_sitter_rust::TAGS_QUERY))
-        }
-        "Python" => (
-            tree_sitter_python::LANGUAGE,
-            vec![tree_sitter_python::HIGHLIGHTS_QUERY],
-            Some(tree_sitter_python::TAGS_QUERY),
-        ),
-        "JavaScript" | "JavaScript (Babel)" => {
-            (tree_sitter_javascript::LANGUAGE, vec![jsx, javascript], Some(tree_sitter_javascript::TAGS_QUERY))
-        }
-        "TypeScript" => (
-            tree_sitter_typescript::LANGUAGE_TYPESCRIPT,
-            vec![typescript, javascript],
-            Some(tree_sitter_typescript::TAGS_QUERY),
-        ),
-        "TypeScriptReact" => (
-            tree_sitter_typescript::LANGUAGE_TSX,
-            vec![typescript, jsx, javascript],
-            Some(tree_sitter_typescript::TAGS_QUERY),
-        ),
-        "JSON" => (tree_sitter_json::LANGUAGE, vec![tree_sitter_json::HIGHLIGHTS_QUERY], None),
-        "Go" => (tree_sitter_go::LANGUAGE, vec![tree_sitter_go::HIGHLIGHTS_QUERY], Some(tree_sitter_go::TAGS_QUERY)),
-        "C" => (tree_sitter_c::LANGUAGE, vec![tree_sitter_c::HIGHLIGHT_QUERY], Some(tree_sitter_c::TAGS_QUERY)),
-        "C++" => (
-            tree_sitter_cpp::LANGUAGE,
-            vec![tree_sitter_cpp::HIGHLIGHT_QUERY, tree_sitter_c::HIGHLIGHT_QUERY],
-            Some(tree_sitter_cpp::TAGS_QUERY),
-        ),
-        "Bourne Again Shell (bash)" | "Shell-Unix-Generic" => {
-            (tree_sitter_bash::LANGUAGE, vec![tree_sitter_bash::HIGHLIGHT_QUERY], None)
-        }
-        "HTML" => (tree_sitter_html::LANGUAGE, vec![tree_sitter_html::HIGHLIGHTS_QUERY], None),
-        "CSS" => (tree_sitter_css::LANGUAGE, vec![tree_sitter_css::HIGHLIGHTS_QUERY], None),
-        "TOML" => (tree_sitter_toml_ng::LANGUAGE, vec![tree_sitter_toml_ng::HIGHLIGHTS_QUERY], None),
-        "YAML" => (tree_sitter_yaml::LANGUAGE, vec![tree_sitter_yaml::HIGHLIGHTS_QUERY], None),
-        "Java" => {
-            (tree_sitter_java::LANGUAGE, vec![tree_sitter_java::HIGHLIGHTS_QUERY], Some(tree_sitter_java::TAGS_QUERY))
-        }
-        "C#" => (
-            tree_sitter_c_sharp::LANGUAGE,
-            vec![tree_sitter_c_sharp::HIGHLIGHTS_QUERY],
-            Some(tree_sitter_c_sharp::TAGS_QUERY),
-        ),
-        "Ruby" => {
-            (tree_sitter_ruby::LANGUAGE, vec![tree_sitter_ruby::HIGHLIGHTS_QUERY], Some(tree_sitter_ruby::TAGS_QUERY))
-        }
-        "Lua" => {
-            (tree_sitter_lua::LANGUAGE, vec![tree_sitter_lua::HIGHLIGHTS_QUERY], Some(tree_sitter_lua::TAGS_QUERY))
-        }
-        _ => return None,
-    })
+/// A bundled tree-sitter grammar: the syntect names of its languages, the language, its
+/// highlight queries (the first winning where two capture the same node), its tags query
+/// (definitions, for Go to Symbol) and its query of embedded languages (DECISIONS D28), when
+/// the grammar crate has them.
+struct GrammarSource {
+    language_names: &'static [&'static str],
+    language: LanguageFn,
+    highlights: &'static [&'static str],
+    tags: Option<&'static str>,
+    injections: Option<&'static str>,
 }
 
-/// The bundled query of the languages embedded in `language_name`'s text (DECISIONS D28).
-pub(super) fn injections_source(language_name: &str) -> Option<&'static str> {
-    match language_name {
-        "HTML" => Some(tree_sitter_html::INJECTIONS_QUERY),
-        _ => None,
-    }
+/// The bundled grammars: those of the enabled cargo features (DECISIONS D39).
+const GRAMMAR_SOURCES: &[GrammarSource] = &[
+    #[cfg(feature = "rust")]
+    GrammarSource {
+        language_names: &["Rust"],
+        language: tree_sitter_rust::LANGUAGE,
+        highlights: &[tree_sitter_rust::HIGHLIGHTS_QUERY],
+        tags: Some(tree_sitter_rust::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "python")]
+    GrammarSource {
+        language_names: &["Python"],
+        language: tree_sitter_python::LANGUAGE,
+        highlights: &[tree_sitter_python::HIGHLIGHTS_QUERY],
+        tags: Some(tree_sitter_python::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "javascript")]
+    GrammarSource {
+        language_names: &["JavaScript", "JavaScript (Babel)"],
+        language: tree_sitter_javascript::LANGUAGE,
+        highlights: &[tree_sitter_javascript::JSX_HIGHLIGHT_QUERY, tree_sitter_javascript::HIGHLIGHT_QUERY],
+        tags: Some(tree_sitter_javascript::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "typescript")]
+    GrammarSource {
+        language_names: &["TypeScript"],
+        language: tree_sitter_typescript::LANGUAGE_TYPESCRIPT,
+        highlights: &[tree_sitter_typescript::HIGHLIGHTS_QUERY, tree_sitter_javascript::HIGHLIGHT_QUERY],
+        tags: Some(tree_sitter_typescript::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "typescript")]
+    GrammarSource {
+        language_names: &["TypeScriptReact"],
+        language: tree_sitter_typescript::LANGUAGE_TSX,
+        highlights: &[
+            tree_sitter_typescript::HIGHLIGHTS_QUERY,
+            tree_sitter_javascript::JSX_HIGHLIGHT_QUERY,
+            tree_sitter_javascript::HIGHLIGHT_QUERY,
+        ],
+        tags: Some(tree_sitter_typescript::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "json")]
+    GrammarSource {
+        language_names: &["JSON"],
+        language: tree_sitter_json::LANGUAGE,
+        highlights: &[tree_sitter_json::HIGHLIGHTS_QUERY],
+        tags: None,
+        injections: None,
+    },
+    #[cfg(feature = "go")]
+    GrammarSource {
+        language_names: &["Go"],
+        language: tree_sitter_go::LANGUAGE,
+        highlights: &[tree_sitter_go::HIGHLIGHTS_QUERY],
+        tags: Some(tree_sitter_go::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "c")]
+    GrammarSource {
+        language_names: &["C"],
+        language: tree_sitter_c::LANGUAGE,
+        highlights: &[tree_sitter_c::HIGHLIGHT_QUERY],
+        tags: Some(tree_sitter_c::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "cpp")]
+    GrammarSource {
+        language_names: &["C++"],
+        language: tree_sitter_cpp::LANGUAGE,
+        highlights: &[tree_sitter_cpp::HIGHLIGHT_QUERY, tree_sitter_c::HIGHLIGHT_QUERY],
+        tags: Some(tree_sitter_cpp::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "bash")]
+    GrammarSource {
+        language_names: &["Bourne Again Shell (bash)", "Shell-Unix-Generic"],
+        language: tree_sitter_bash::LANGUAGE,
+        highlights: &[tree_sitter_bash::HIGHLIGHT_QUERY],
+        tags: None,
+        injections: None,
+    },
+    #[cfg(feature = "html")]
+    GrammarSource {
+        language_names: &["HTML"],
+        language: tree_sitter_html::LANGUAGE,
+        highlights: &[tree_sitter_html::HIGHLIGHTS_QUERY],
+        tags: None,
+        injections: Some(tree_sitter_html::INJECTIONS_QUERY),
+    },
+    #[cfg(feature = "css")]
+    GrammarSource {
+        language_names: &["CSS"],
+        language: tree_sitter_css::LANGUAGE,
+        highlights: &[tree_sitter_css::HIGHLIGHTS_QUERY],
+        tags: None,
+        injections: None,
+    },
+    #[cfg(feature = "toml")]
+    GrammarSource {
+        language_names: &["TOML"],
+        language: tree_sitter_toml_ng::LANGUAGE,
+        highlights: &[tree_sitter_toml_ng::HIGHLIGHTS_QUERY],
+        tags: None,
+        injections: None,
+    },
+    #[cfg(feature = "yaml")]
+    GrammarSource {
+        language_names: &["YAML"],
+        language: tree_sitter_yaml::LANGUAGE,
+        highlights: &[tree_sitter_yaml::HIGHLIGHTS_QUERY],
+        tags: None,
+        injections: None,
+    },
+    #[cfg(feature = "java")]
+    GrammarSource {
+        language_names: &["Java"],
+        language: tree_sitter_java::LANGUAGE,
+        highlights: &[tree_sitter_java::HIGHLIGHTS_QUERY],
+        tags: Some(tree_sitter_java::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "c-sharp")]
+    GrammarSource {
+        language_names: &["C#"],
+        language: tree_sitter_c_sharp::LANGUAGE,
+        highlights: &[tree_sitter_c_sharp::HIGHLIGHTS_QUERY],
+        tags: Some(tree_sitter_c_sharp::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "ruby")]
+    GrammarSource {
+        language_names: &["Ruby"],
+        language: tree_sitter_ruby::LANGUAGE,
+        highlights: &[tree_sitter_ruby::HIGHLIGHTS_QUERY],
+        tags: Some(tree_sitter_ruby::TAGS_QUERY),
+        injections: None,
+    },
+    #[cfg(feature = "lua")]
+    GrammarSource {
+        language_names: &["Lua"],
+        language: tree_sitter_lua::LANGUAGE,
+        highlights: &[tree_sitter_lua::HIGHLIGHTS_QUERY],
+        tags: Some(tree_sitter_lua::TAGS_QUERY),
+        injections: None,
+    },
+];
+
+/// The bundled grammar of a language, by its syntect name.
+fn grammar_source(language_name: &str) -> Option<&'static GrammarSource> {
+    GRAMMAR_SOURCES.iter().find(|source| source.language_names.contains(&language_name))
 }
 
 /// The bundled language an injection query names (`javascript`, `css`).
@@ -94,25 +193,43 @@ pub(super) fn injected_language_name(injection_language: &str) -> Option<&'stati
     TREE_SITTER_LANGUAGES.iter().copied().find(|name| name.eq_ignore_ascii_case(injection_language))
 }
 
-/// Names of the languages with a bundled tree-sitter grammar.
+/// Names of the languages with a bundled tree-sitter grammar: those of the enabled cargo features.
 pub const TREE_SITTER_LANGUAGES: &[&str] = &[
+    #[cfg(feature = "rust")]
     "Rust",
+    #[cfg(feature = "python")]
     "Python",
+    #[cfg(feature = "javascript")]
     "JavaScript",
+    #[cfg(feature = "typescript")]
     "TypeScript",
+    #[cfg(feature = "typescript")]
     "TypeScriptReact",
+    #[cfg(feature = "json")]
     "JSON",
+    #[cfg(feature = "go")]
     "Go",
+    #[cfg(feature = "c")]
     "C",
+    #[cfg(feature = "cpp")]
     "C++",
+    #[cfg(feature = "bash")]
     "Bourne Again Shell (bash)",
+    #[cfg(feature = "html")]
     "HTML",
+    #[cfg(feature = "css")]
     "CSS",
+    #[cfg(feature = "toml")]
     "TOML",
+    #[cfg(feature = "yaml")]
     "YAML",
+    #[cfg(feature = "java")]
     "Java",
+    #[cfg(feature = "c-sharp")]
     "C#",
+    #[cfg(feature = "ruby")]
     "Ruby",
+    #[cfg(feature = "lua")]
     "Lua",
 ];
 
@@ -120,12 +237,14 @@ impl Grammar {
     /// Compiles the bundled grammar of `language_name`; `None` without one, or when its query
     /// doesn't compile (the TextMate grammar is used instead).
     pub(crate) fn compile(language_name: &str) -> Result<Option<Grammar>, String> {
-        let Some((language_fn, queries, tags)) = grammar_source(language_name) else { return Ok(None) };
-        let language = tree_sitter::Language::new(language_fn);
-        let highlights = Query::new(&language, &queries.join("\n")).map_err(|error| error.to_string())?;
-        let tags = tags.map(|tags| Query::new(&language, tags)).transpose().map_err(|error| error.to_string())?;
+        let Some(source) = grammar_source(language_name) else { return Ok(None) };
+        let language = tree_sitter::Language::new(source.language);
+        let highlights = Query::new(&language, &source.highlights.join("\n")).map_err(|error| error.to_string())?;
+        let tags =
+            source.tags.map(|tags| Query::new(&language, tags)).transpose().map_err(|error| error.to_string())?;
         let brackets = bracket_query(&language);
-        let injections = injections_source(language_name)
+        let injections = source
+            .injections
             .map(|injections| Query::new(&language, injections))
             .transpose()
             .map_err(|error| error.to_string())?;
