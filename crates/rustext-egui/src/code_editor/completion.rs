@@ -236,6 +236,7 @@ impl CodeEditor<'_> {
         let x = metrics.text_rect.left() - self.view.scroll_offset.x + anchor.column as f32 * metrics.char_width;
         let top = self.row_top(metrics, row) + metrics.row_height;
         let theme = self.theme.clone();
+        let font_family = metrics.font_family.clone();
         let mut clicked = None;
         Area::new(editor_id.with("completion"))
             .order(Order::Foreground)
@@ -264,7 +265,12 @@ impl CodeEditor<'_> {
                                             .size(11.0)
                                             .color(kind_color),
                                     );
-                                    ui.label(RichText::new(&item.label).monospace().color(theme.foreground));
+                                    ui.label(
+                                        RichText::new(&item.label)
+                                            .monospace()
+                                            .family(font_family.clone())
+                                            .color(theme.foreground),
+                                    );
                                     if let Some(detail) = &item.detail {
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                             ui.label(RichText::new(detail).size(11.0).color(theme.line_number));

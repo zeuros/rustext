@@ -321,7 +321,7 @@ impl CodeEditor<'_> {
         label: &str,
         color: Color32,
     ) {
-        let font_id = egui::FontId::monospace(metrics.font_size * if label == "⋯" { 1.0 } else { 0.7 });
+        let font_id = metrics.font_id_scaled(if label == "⋯" { 1.0 } else { 0.7 });
         let galley = painter.layout_no_wrap(label.to_string(), font_id, color);
         let left = self.text_left(metrics) + layout.width() + metrics.char_width * 0.5;
         let padding = vec2(3.0, 1.0);

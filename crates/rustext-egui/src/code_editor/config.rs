@@ -1,5 +1,6 @@
 //! What a code editor shows and how (Monaco's `IEditorOptions` that concern the view).
 
+use egui::FontFamily;
 use rustext_core::unicode::UnicodeHighlight;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -68,6 +69,12 @@ pub enum CurrentLineHighlight {
 #[derive(Clone, Debug, PartialEq)]
 #[expect(clippy::struct_excessive_bools, reason = "predates the complexity lints (D28)")]
 pub struct ViewConfig {
+    /// The font family of the text, the line numbers, the code lenses and the code shown in
+    /// popups (completion, signature help, references). Monospace by default; a host registers
+    /// its own family in egui's `FontDefinitions` and names it here (`FontFamily::Name`).
+    /// Cursors and selections follow the laid-out glyphs, but rulers, indent guides and wrap
+    /// columns count widths of `M`, so they line up with a monospace family only.
+    pub font_family: FontFamily,
     pub font_size: f32,
     /// Line height as a multiple of the font's row height.
     pub line_height_factor: f32,
@@ -146,6 +153,7 @@ pub struct ViewConfig {
 impl Default for ViewConfig {
     fn default() -> Self {
         Self {
+            font_family: FontFamily::Monospace,
             font_size: 14.0,
             line_height_factor: 1.35,
             line_numbers: LineNumbers::default(),

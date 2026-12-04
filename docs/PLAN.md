@@ -155,7 +155,8 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
   - [x] `MergeDocument::set_region_text` and a note on a conflict (a code lens above the region,
     `MergeResponse::clicked_note`; D47)
 - P1
-  - [ ] A font family in `ViewConfig`
+  - [x] A font family in `ViewConfig` (`ViewConfig::font_family`: the text, gutter, lenses and
+    the code in completion, signature help and references)
   - [x] A CRLF / LF preference for new lines (`EditingConfig::new_line_ending`: the text's line
     ending or a fixed one; pasted, typed and snippet line breaks normalized to it; D50)
   - [ ] `DiffOptions::ignore_line_endings`: lines whose only change is CRLF ↔ LF (`core.autocrlf`)

@@ -2,7 +2,7 @@
 //! actions): the request waits for its answer frame after frame, Up/Down choose, Enter or a
 //! click picks, Escape closes, and an edit of the text closes it.
 
-use egui::{Area, Frame, Id, Key, Order, Pos2, RichText, Ui};
+use egui::{Area, FontFamily, Frame, Id, Key, Order, Pos2, RichText, Ui};
 
 use crate::EditorTheme;
 
@@ -120,9 +120,11 @@ pub(super) struct ListPlace<'a> {
     pub top_left: Pos2,
     pub width: f32,
     pub title: &'a str,
+    /// The editor's font family, which the rows are written in.
+    pub font_family: FontFamily,
 }
 
-/// Draws a list: a dim title, then the rows (pieces of monospace text), the chosen one
+/// Draws a list: a dim title, then the rows (pieces of text in the editor's font), the chosen one
 /// highlighted. Returns the index of a clicked row.
 #[expect(clippy::excessive_nesting, reason = "predates the complexity lints (D28)")]
 pub(super) fn show_list(
@@ -132,7 +134,7 @@ pub(super) fn show_list(
     rows: &[Vec<(String, Piece)>],
     selected: usize,
 ) -> Option<usize> {
-    let ListPlace { id, top_left, width, title } = place;
+    let ListPlace { id, top_left, width, title, font_family } = place;
     let first_visible = selected.saturating_sub(VISIBLE_ROWS - 1);
     let mut clicked = None;
     Area::new(id).order(Order::Foreground).fade_in(false).fixed_pos(top_left).show(ui.ctx(), |ui| {
@@ -143,7 +145,7 @@ pub(super) fn show_list(
                 let row = ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
                     for (text, piece) in pieces {
-                        let text = RichText::new(text).monospace();
+                        let text = RichText::new(text).monospace().family(font_family.clone());
                         ui.label(match piece {
                             Piece::Dim => text.color(theme.line_number),
                             Piece::Normal => text.color(theme.foreground),

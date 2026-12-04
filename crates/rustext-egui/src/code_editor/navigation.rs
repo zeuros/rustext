@@ -153,7 +153,13 @@ impl CodeEditor<'_> {
         let top_left = self.below_cursor_line(metrics, references.anchor());
         let width = (metrics.text_rect.width() - 24.0).clamp(200.0, 720.0);
         let selected = references.selected();
-        let place = ListPlace { id: editor_id.with("references"), top_left, width, title: &title };
+        let place = ListPlace {
+            id: editor_id.with("references"),
+            top_left,
+            width,
+            title: &title,
+            font_family: metrics.font_family.clone(),
+        };
         let clicked = show_list(ui, place, self.theme, &rows, selected);
         if let Some(index) = clicked {
             self.jump_to_reference(index, outcome);

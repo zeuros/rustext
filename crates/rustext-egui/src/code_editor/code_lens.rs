@@ -124,7 +124,7 @@ impl CodeEditor<'_> {
     }
 
     fn code_lens_font(metrics: &Metrics) -> FontId {
-        FontId::monospace(metrics.font_size * CODE_LENS_FONT_SCALE)
+        metrics.font_id_scaled(CODE_LENS_FONT_SCALE)
     }
 
     /// Each lens of `line` as (its index in `code_lenses`, left x, right x).

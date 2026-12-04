@@ -364,6 +364,7 @@ impl CodeEditor<'_> {
         let x = metrics.text_rect.left() - self.view.scroll_offset.x + position.column as f32 * metrics.char_width;
         let top = self.row_top(metrics, row);
         let theme = self.theme.clone();
+        let code = |piece: String| RichText::new(piece).monospace().family(metrics.font_family.clone());
         Area::new(editor_id.with("signature"))
             .order(Order::Foreground)
             .fade_in(false)
@@ -381,15 +382,9 @@ impl CodeEditor<'_> {
                         };
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 0.0;
-                            ui.label(RichText::new(piece(0..start)).monospace().color(theme.foreground));
-                            ui.label(
-                                RichText::new(piece(start..end))
-                                    .monospace()
-                                    .strong()
-                                    .underline()
-                                    .color(theme.foreground),
-                            );
-                            ui.label(RichText::new(piece(end..chars.len())).monospace().color(theme.foreground));
+                            ui.label(code(piece(0..start)).color(theme.foreground));
+                            ui.label(code(piece(start..end)).strong().underline().color(theme.foreground));
+                            ui.label(code(piece(end..chars.len())).color(theme.foreground));
                         });
                         if let Some(documentation) = &help.documentation {
                             ui.label(RichText::new(documentation).size(11.0).color(theme.line_number));

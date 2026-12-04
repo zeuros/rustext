@@ -168,7 +168,13 @@ impl CodeEditor<'_> {
         let top_left = self.below_cursor_line(metrics, code_actions.anchor());
         let width = (metrics.text_rect.width() - 24.0).clamp(200.0, 480.0);
         let selected = code_actions.selected();
-        let place = ListPlace { id: editor_id.with("code-actions"), top_left, width, title: "Code actions" };
+        let place = ListPlace {
+            id: editor_id.with("code-actions"),
+            top_left,
+            width,
+            title: "Code actions",
+            font_family: metrics.font_family.clone(),
+        };
         if let Some(index) = show_list(ui, place, self.theme, &rows, selected) {
             self.apply_code_action(index);
         }
