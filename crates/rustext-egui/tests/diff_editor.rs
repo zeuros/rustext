@@ -3,7 +3,10 @@
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2};
 use egui_kittest::Harness;
-use rustext_diff::{CollapseOptions, Hunk, LineDiff, LineRange, LineSelection, PatchDirection, build_patch};
+use rustext_diff::{
+    CollapseOptions, DiffOptions, GitHunkPick, Hunk, LineDiff, LineRange, LineSelection, PatchDirection, build_patch,
+    git_hunk_picks, unified_diff,
+};
 use rustext_egui::diff_editor::select_lines;
 use rustext_egui::{DiffDocument, DiffEditor, DiffSide, DiffViewConfig, DiffViewMode, EditorTheme, Keymap, ViewConfig};
 
@@ -207,6 +210,20 @@ fn old_side_is_read_only_by_default() {
     harness.run();
 
     assert_eq!(harness.state().document.old.text().to_string(), "a\n");
+}
+
+#[test]
+fn lines_clicked_in_a_git_diff_are_numbered_in_its_hunk() {
+    let (old, new) = ("a\nb\nc\nd\n", "a\nB\nc\nD\n");
+    let patch = "@@ -1,4 +1,4 @@\n a\n-b\n+B\n c\n-d\n+D\n";
+    let diff = unified_diff(patch, &old.into(), &new.into(), &DiffOptions::default()).unwrap();
+    let config = DiffViewConfig { inline_below_width: 0.0, ..DiffViewConfig::default() };
+    let mut harness = harness_of(DiffDocument::with_diff(old, new, diff), config);
+
+    click_new_row(&mut harness, 3);
+
+    let picks = git_hunk_picks(patch, &harness.state().document.selected_lines());
+    assert_eq!(picks, Ok(vec![GitHunkPick { hunk_index: 0, body_lines: vec![5] }]));
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! Git's unified diff of one file (`git diff`, any `-U` context, `-w` included) to a `LineDiff`, so
 //! a diff editor shows exactly Git's hunks (DECISIONS D41). Inner changes and moves are computed
-//! on top, as `diff_lines` does.
+//! on top, as `diff_lines` does. `git_hunk_picks` numbers picked lines the way the patch does.
 
 use std::fmt;
 use std::time::Instant;
@@ -8,6 +8,7 @@ use std::time::Instant;
 use rustext_core::Text;
 
 use crate::line_diff::{DiffOptions, LineDiff, LineRange, git_line_count, line_diff_of};
+use crate::patch::LineSelection;
 
 /// Why a unified diff doesn't describe the two texts. Lines are counted from 0 in the patch.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,14 +70,35 @@ fn text_line(text: &Text, line: usize) -> Option<String> {
     (line < git_line_count(text)).then(|| text.line_content(line))
 }
 
-/// The `LineDiff` of Git's unified diff of `old` to `new`. File headers before the first hunk
-/// are skipped. Each run of removed and added lines is one hunk: a Git hunk with context lines
-/// between its changes gives several. Removed and added lines must be the texts' own; context
-/// lines are not checked, since with `-w` they may be either side's.
-pub fn unified_diff(patch: &str, old: &Text, new: &Text, options: &DiffOptions) -> Result<LineDiff, UnifiedDiffError> {
-    let started_at = Instant::now();
-    let mut line_ranges: Vec<(LineRange, LineRange)> = Vec::new();
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LineKind {
+    Context,
+    Removed,
+    Added,
+}
+
+/// A context, removed or added line of a hunk's body.
+struct BodyLine<'a> {
+    hunk_index: usize,
+    /// Counts every line after the hunk's header, `\ No newline at end of file` lines too.
+    body_index: usize,
+    patch_line: usize,
+    kind: LineKind,
+    /// Where the line is, or would be, in the old and in the new text.
+    old_line: usize,
+    new_line: usize,
+    content: &'a str,
+}
+
+/// Calls `visit` with each context, removed and added line of the patch's hunks, in order,
+/// checking the hunks hold the lines their headers count. File headers before the first hunk
+/// are skipped.
+fn for_each_body_line<'a>(
+    patch: &'a str,
+    mut visit: impl FnMut(BodyLine<'a>) -> Result<(), UnifiedDiffError>,
+) -> Result<(), UnifiedDiffError> {
     let mut lines = patch.lines().enumerate().skip_while(|(_, line)| !line.starts_with("@@")).peekable();
+    let mut hunk_index = 0;
 
     while let Some((header_line, header)) = lines.next() {
         if !header.starts_with("@@") {
@@ -85,47 +107,111 @@ pub fn unified_diff(patch: &str, old: &Text, new: &Text, options: &DiffOptions) 
         let header = parse_header(header).ok_or(UnifiedDiffError::BadHunkHeader { patch_line: header_line })?;
         let (mut old_line, mut new_line) = (header.old_start, header.new_start);
         let (old_end, new_end) = (header.old_start + header.old_count, header.new_start + header.new_count);
-        let mut change: Option<(usize, usize)> = None;
         let mut last_line = header_line;
 
         while old_line < old_end || new_line < new_end {
             let (patch_line, line) = lines.next().ok_or(UnifiedDiffError::TruncatedHunk { patch_line: last_line })?;
             last_line = patch_line;
-            let mismatch = UnifiedDiffError::LineMismatch { patch_line };
-            let kind = line.chars().next();
-            let content = &line[kind.map_or(0, char::len_utf8)..];
-            match kind {
+            let sign = line.chars().next();
+            let kind = match sign {
                 // Some tools drop the space of an empty context line.
-                Some(' ') | None => {
-                    if let Some((old_start, new_start)) = change.take() {
-                        line_ranges.push((LineRange::new(old_start, old_line), LineRange::new(new_start, new_line)));
-                    }
-                    old_line += 1;
-                    new_line += 1;
-                }
-                Some(sign @ ('-' | '+')) => {
-                    let is_removed = sign == '-';
-                    let (text, line_index) = if is_removed { (old, old_line) } else { (new, new_line) };
-                    if text_line(text, line_index).as_deref() != Some(content) {
-                        return Err(mismatch);
-                    }
-                    change.get_or_insert((old_line, new_line));
-                    if is_removed { old_line += 1 } else { new_line += 1 }
-                }
-                Some('\\') => {} // "\ No newline at end of file"
-                _ => return Err(UnifiedDiffError::UnexpectedLine { patch_line }),
-            }
+                Some(' ') | None => LineKind::Context,
+                Some('-') => LineKind::Removed,
+                Some('+') => LineKind::Added,
+                Some('\\') => continue, // "\ No newline at end of file"
+                Some(_) => return Err(UnifiedDiffError::UnexpectedLine { patch_line }),
+            };
+            let content = &line[sign.map_or(0, char::len_utf8)..];
+            let body_index = patch_line - header_line - 1;
+            visit(BodyLine { hunk_index, body_index, patch_line, kind, old_line, new_line, content })?;
+
+            old_line += usize::from(kind != LineKind::Added);
+            new_line += usize::from(kind != LineKind::Removed);
             if old_line > old_end || new_line > new_end {
                 return Err(UnifiedDiffError::UnexpectedLine { patch_line });
             }
         }
-        if let Some((old_start, new_start)) = change {
-            line_ranges.push((LineRange::new(old_start, old_line), LineRange::new(new_start, new_line)));
-        }
         while lines.next_if(|(_, line)| line.starts_with('\\')).is_some() {}
+        hunk_index += 1;
     }
+    Ok(())
+}
+
+/// The `LineDiff` of Git's unified diff of `old` to `new`. File headers before the first hunk
+/// are skipped. Each run of removed and added lines is one hunk: a Git hunk with context lines
+/// between its changes gives several. Removed and added lines must be the texts' own; context
+/// lines are not checked, since with `-w` they may be either side's.
+pub fn unified_diff(patch: &str, old: &Text, new: &Text, options: &DiffOptions) -> Result<LineDiff, UnifiedDiffError> {
+    let started_at = Instant::now();
+    let mut line_ranges: Vec<(LineRange, LineRange)> = Vec::new();
+    // The run of removed and added lines being read: its Git hunk, old lines and new lines.
+    let mut change: Option<(usize, LineRange, LineRange)> = None;
+
+    for_each_body_line(patch, |line| {
+        let ends_change = |(hunk_index, ..): &(usize, LineRange, LineRange)| {
+            line.kind == LineKind::Context || *hunk_index != line.hunk_index
+        };
+        if let Some((_, old_lines, new_lines)) = change.take_if(|change| ends_change(change)) {
+            line_ranges.push((old_lines, new_lines));
+        }
+        let (text, line_index) = match line.kind {
+            LineKind::Context => return Ok(()),
+            LineKind::Removed => (old, line.old_line),
+            LineKind::Added => (new, line.new_line),
+        };
+        if text_line(text, line_index).as_deref() != Some(line.content) {
+            return Err(UnifiedDiffError::LineMismatch { patch_line: line.patch_line });
+        }
+
+        let (_, old_lines, new_lines) = change.get_or_insert((
+            line.hunk_index,
+            LineRange::new(line.old_line, line.old_line),
+            LineRange::new(line.new_line, line.new_line),
+        ));
+        if line.kind == LineKind::Removed {
+            old_lines.end = line.old_line + 1;
+        } else {
+            new_lines.end = line.new_line + 1;
+        }
+        Ok(())
+    })?;
+    line_ranges.extend(change.map(|(_, old_lines, new_lines)| (old_lines, new_lines)));
 
     Ok(line_diff_of(old, new, line_ranges.into_iter(), options, started_at))
+}
+
+/// Lines picked in one of Git's hunks, numbered as Git prints them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GitHunkPick {
+    /// The hunk's index among the patch's hunks.
+    pub hunk_index: usize,
+    /// Indices of the picked lines in the hunk's body (the lines after its `@@` header, context
+    /// and `\ No newline at end of file` lines included), in Git's order: a change's removed
+    /// lines before its added lines.
+    pub body_lines: Vec<usize>,
+}
+
+/// The removed and added lines of `selection` (`DiffDocument::selected_lines`, say) numbered in
+/// the Git patch `unified_diff` read: one `GitHunkPick` per hunk with picked lines, in order.
+/// Unchanged lines in the selection are not picked.
+pub fn git_hunk_picks(patch: &str, selection: &LineSelection) -> Result<Vec<GitHunkPick>, UnifiedDiffError> {
+    let mut picks: Vec<GitHunkPick> = Vec::new();
+
+    for_each_body_line(patch, |line| {
+        let is_picked = match line.kind {
+            LineKind::Context => false,
+            LineKind::Removed => selection.old_lines.contains(&line.old_line),
+            LineKind::Added => selection.new_lines.contains(&line.new_line),
+        };
+        if is_picked {
+            match picks.last_mut() {
+                Some(pick) if pick.hunk_index == line.hunk_index => pick.body_lines.push(line.body_index),
+                _ => picks.push(GitHunkPick { hunk_index: line.hunk_index, body_lines: vec![line.body_index] }),
+            }
+        }
+        Ok(())
+    })?;
+    Ok(picks)
 }
 
 #[cfg(test)]
@@ -230,5 +316,49 @@ mod tests {
     #[test]
     fn a_patch_without_hunks_is_no_change() {
         assert_eq!(ranges("diff --git a/f b/f\nindex 1..1 100644\n", "a\n", "a\n"), Ok(vec![]));
+    }
+
+    fn picks(patch: &str, old_lines: &[usize], new_lines: &[usize]) -> Vec<(usize, Vec<usize>)> {
+        let selection = LineSelection {
+            old_lines: old_lines.iter().copied().collect(),
+            new_lines: new_lines.iter().copied().collect(),
+        };
+        let picks = git_hunk_picks(patch, &selection).unwrap();
+        picks.into_iter().map(|pick| (pick.hunk_index, pick.body_lines)).collect()
+    }
+
+    #[test]
+    fn picked_lines_are_numbered_in_their_git_hunk_body() {
+        let patch = "@@ -1,4 +1,4 @@\n-a\n+A\n b\n c\n-d\n+D\n";
+
+        assert_eq!(picks(patch, &[0], &[3]), vec![(0, vec![0, 5])]);
+    }
+
+    #[test]
+    fn removed_lines_come_before_added_lines() {
+        let patch = "@@ -2 +2,2 @@\n-b\n+x\n+y\n";
+
+        assert_eq!(picks(patch, &[1], &[1, 2]), vec![(0, vec![0, 1, 2])]);
+    }
+
+    #[test]
+    fn picks_in_two_git_hunks_are_two_picks() {
+        let patch = "@@ -1 +1 @@\n-a\n+A\n@@ -9 +9 @@\n-i\n+I\n";
+
+        assert_eq!(picks(patch, &[], &[0, 8]), vec![(0, vec![1]), (1, vec![1])]);
+    }
+
+    #[test]
+    fn unchanged_lines_in_the_selection_are_not_picked() {
+        let patch = "@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n";
+
+        assert_eq!(picks(patch, &[0, 2], &[0, 2]), vec![]);
+    }
+
+    #[test]
+    fn a_missing_final_newline_marker_counts_in_the_body() {
+        let patch = "@@ -2 +2 @@\n-b\n\\ No newline at end of file\n+b\n";
+
+        assert_eq!(picks(patch, &[], &[1]), vec![(0, vec![2])]);
     }
 }
