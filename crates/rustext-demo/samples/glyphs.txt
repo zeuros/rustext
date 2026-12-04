@@ -1,0 +1,28 @@
+Glyph check: open this file in the editor and look at each line. Every char should be a glyph,
+not an empty box (tofu); the monospace lines should stay aligned on the │ bars.
+
+ASCII         │ The quick brown fox jumps over the lazy dog 0123456789
+Punctuation   │ !"#$%&'()*+,-./:;<=>?@[\]^_`{|}~
+Look-alikes   │ 0O o0 1lI| rn m vv w ,. ;: '' ""
+Latin-1       │ àáâãäå çèéêë ìíîï ñòóôõöø ùúûüý ÿ ÀÉÎÕÜ ß æÆ œŒ ¿¡ «» ° ± × ÷ µ ¶ § © ®
+Latin Ext.    │ ĀăĄćČďĐēĘěğĦıĳĽłńŇőŕřŚşŠťŮűźŽ ǅ ẞ ȘȚ
+Greek         │ αβγδεζηθικλμνξοπρστυφχψω ΑΒΓΔΩ
+Cyrillic      │ абвгдеёжзийклмнопрстуфхцчшщъыьэюя АБВГДЖЯ
+Currency      │ $ € £ ¥ ¢ ₹ ₽ ₩ ₿
+Typography    │ – — … ‘ ’ “ ” • † ‡ ‰ ′ ″ ‹ › ™
+Arrows        │ ← ↑ → ↓ ↔ ↕ ⇐ ⇒ ⇔ ↩ ↪ ⟵ ⟶
+Math          │ ∀ ∃ ∅ ∈ ∉ ∑ ∏ √ ∞ ≈ ≠ ≤ ≥ ∧ ∨ ¬ ∩ ∪ ⊂ ⊃ ∫ ∂ ∇ ½ ¼ ¾ ² ³ ⁿ
+Box drawing   │ ┌─┬─┐ ╔═╦═╗ ╭─╮ ░▒▓█ ▀▄▌▐
+              │ ├─┼─┤ ╠═╬═╣ │ │
+              │ └─┴─┘ ╚═╩═╝ ╰─╯
+Shapes        │ ● ○ ■ □ ▲ △ ▶ ▷ ◆ ◇ ★ ☆ ✓ ✗ ✔ ✘
+Code ligature │ -> => != == === <= >= :: && || // /* */ <!-- --> |> <|
+Tabs          │	one tab	two tabs		end
+Whitespace    │ nbsp[ ] thin[ ] em[ ] ideographic[　]
+Combining     │ é (e + U+0301), ñ (n + U+0303), a̲b̲c̲ (U+0332)
+Zero-width    │ a​b (U+200B) a‌b (U+200C) a‍b (U+200D) a﻿b (U+FEFF)
+Emoji         │ 😀 😂 👍 🎉 🔥 🚀 ❤️ ⚠️ ✅ ❌ 🦀 🐍 📁 📄 🔍 ⚙️
+Emoji ZWJ     │ 👨‍👩‍👧 🏳️‍🌈 👍🏽
+Right-to-left │ שלום עולם · مرحبا بالعالم
+CJK           │ 漢字 かな カナ 한글
+Indic, Thai   │ हिन्दी · ภาษาไทย
