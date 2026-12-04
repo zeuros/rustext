@@ -11,7 +11,7 @@ use super::list_at_cursor::ListAtCursor;
 use super::{CodeEditor, Metrics};
 
 /// Code lens text, smaller than the code's.
-const CODE_LENS_FONT_SCALE: f32 = 0.85;
+pub(crate) const CODE_LENS_FONT_SCALE: f32 = 0.85;
 const SEPARATOR: &str = " | ";
 
 /// How long the text rests unchanged before the services are asked for its lenses again.

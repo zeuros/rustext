@@ -1,7 +1,7 @@
 //! Line diff with inner (word) changes, as values (DECISIONS D14).
 //!
 //! Lines are compared with their line ending, as git does: a CRLF ↔ LF change and a missing
-//! newline at the end of the file are changes. A text ending with `\n` has no extra empty
+//! newline at the end of the file are changes (the first one not with `ignore_line_endings`). A text ending with `\n` has no extra empty
 //! last line here (`"a\n"` is one line), so line indexes are the `Text`'s and git's.
 
 use std::time::{Duration, Instant};
@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use imara_diff::{Algorithm, Diff, InternedInput};
 use rustext_core::{Position, Range, Text};
 
+use crate::line_endings::{LineEndingChange, line_ending_change};
 use crate::moves::{MovedBlock, detect_moves};
 
 /// Lines `start..end` (0-based, end excluded).
@@ -69,8 +70,13 @@ pub struct InnerChange {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DiffOptions {
-    /// Lines differing only by leading or trailing whitespace are equal.
+    /// Lines differing only by leading or trailing whitespace are equal (a `\r` before the
+    /// line's `\n` is trailing whitespace, as for `git diff --ignore-space-at-eol`).
     pub ignore_trim_whitespace: bool,
+    /// Lines differing only by their line ending (CRLF ↔ LF, as with Git's `core.autocrlf`) are
+    /// equal; `LineDiff::line_ending_change` says how many there are (D51). A missing newline at
+    /// the end of the file is still a change.
+    pub ignore_line_endings: bool,
     /// Computes the changed words inside changed lines.
     pub inner_changes: bool,
     /// Hunks with more lines than this get no inner changes (too slow to be worth it).
@@ -86,6 +92,7 @@ impl Default for DiffOptions {
     fn default() -> Self {
         Self {
             ignore_trim_whitespace: false,
+            ignore_line_endings: false,
             inner_changes: true,
             max_inner_change_lines: 1_000,
             max_computation_time: Duration::from_millis(500),
@@ -104,6 +111,9 @@ pub struct LineDiff {
     pub hit_time_limit: bool,
     /// Blocks moved from one hunk to another, by their old lines; with `detect_moves` only.
     pub moves: Vec<MovedBlock>,
+    /// Unchanged lines whose line ending differs, which the diff editor names once (with
+    /// `ignore_line_endings` or `ignore_trim_whitespace`, or a host's diff that ignored them).
+    pub line_ending_change: Option<LineEndingChange>,
 }
 
 impl LineDiff {
@@ -133,15 +143,20 @@ pub fn raw_line(text: &Text, line: usize) -> String {
     text.line_content(line) + ending
 }
 
-/// The diff key of each line in git's sense: the raw line, or with `ignore_trim_whitespace`
-/// the trimmed content plus whether it ends with a newline.
-fn line_keys(text: &Text, ignore_trim_whitespace: bool) -> impl Iterator<Item = String> + '_ {
+/// The diff key of each line in git's sense: the raw line; with `ignore_trim_whitespace` the
+/// trimmed content plus whether it ends with a newline; with `ignore_line_endings` a CRLF read
+/// as LF.
+fn line_keys<'a>(text: &'a Text, options: &DiffOptions) -> impl Iterator<Item = String> + 'a {
+    let (ignore_trim_whitespace, ignore_line_endings) = (options.ignore_trim_whitespace, options.ignore_line_endings);
     text.raw_lines().take(git_line_count(text)).map(move |raw| {
-        if !ignore_trim_whitespace {
-            return raw;
-        }
         let has_newline = raw.ends_with('\n');
-        raw.trim().to_string() + if has_newline { "\n" } else { "" }
+        if ignore_trim_whitespace {
+            return raw.trim().to_string() + if has_newline { "\n" } else { "" };
+        }
+        match raw.strip_suffix("\r\n") {
+            Some(content) if ignore_line_endings => content.to_string() + "\n",
+            _ => raw,
+        }
     })
 }
 
@@ -149,8 +164,8 @@ pub fn diff_lines(old: &Text, new: &Text, options: &DiffOptions) -> LineDiff {
     let started_at = Instant::now();
 
     let mut input: InternedInput<String> = InternedInput::default();
-    input.update_before(line_keys(old, options.ignore_trim_whitespace));
-    input.update_after(line_keys(new, options.ignore_trim_whitespace));
+    input.update_before(line_keys(old, options));
+    input.update_after(line_keys(new, options));
     let mut diff = Diff::compute(Algorithm::Myers, &input);
     diff.postprocess_lines(&input);
 
@@ -159,7 +174,13 @@ pub fn diff_lines(old: &Text, new: &Text, options: &DiffOptions) -> LineDiff {
         let new_range = LineRange::new(hunk.after.start as usize, hunk.after.end as usize);
         (old_range, new_range)
     });
-    line_diff_of(old, new, line_ranges, options, started_at)
+    let mut line_diff = line_diff_of(old, new, line_ranges, options, started_at);
+
+    // Only these options pair lines whose raw text differs.
+    if options.ignore_line_endings || options.ignore_trim_whitespace {
+        line_diff.line_ending_change = line_ending_change(&line_diff, old, new);
+    }
+    line_diff
 }
 
 /// The diff whose hunks change these line ranges, with their inner changes and moves as
@@ -190,7 +211,7 @@ pub(crate) fn line_diff_of(
         })
         .collect();
     let moves = if options.detect_moves { detect_moves(old, new, &hunks) } else { Vec::new() };
-    LineDiff { hunks, old_line_count, new_line_count, hit_time_limit, moves }
+    LineDiff { hunks, old_line_count, new_line_count, hit_time_limit, moves, line_ending_change: None }
 }
 
 /// A word of a hunk's text: a run of word chars, a run of whitespace, or one other char; with
@@ -331,6 +352,51 @@ mod tests {
     #[test]
     fn missing_final_newline_is_a_change() {
         assert_eq!(ranges(&diff("a\nb\n", "a\nb")), vec![((1, 2), (1, 2))]);
+    }
+
+    #[test]
+    fn ignoring_line_endings_leaves_lines_differing_only_by_them_unchanged() {
+        let options = DiffOptions { ignore_line_endings: true, ..DiffOptions::default() };
+
+        let result = diff_lines(&Text::new("a\r\nb\r\nc\r\n"), &Text::new("a\nB\nc\n"), &options);
+
+        assert_eq!(ranges(&result), vec![((1, 2), (1, 2))]);
+    }
+
+    #[test]
+    fn ignoring_line_endings_gives_no_inner_change_for_the_ending() {
+        let options = DiffOptions { ignore_line_endings: true, ..DiffOptions::default() };
+
+        let result = diff_lines(&Text::new("let a = 1;\r\n"), &Text::new("let b = 1;\n"), &options);
+
+        let changes = &result.hunks[0].inner_changes;
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].new, Range::new(Position::new(0, 4), Position::new(0, 5)));
+    }
+
+    #[test]
+    fn ignoring_line_endings_keeps_a_missing_final_newline_a_change() {
+        let options = DiffOptions { ignore_line_endings: true, ..DiffOptions::default() };
+
+        let result = diff_lines(&Text::new("a\r\nb\r\n"), &Text::new("a\nb"), &options);
+
+        assert_eq!(ranges(&result), vec![((1, 2), (1, 2))]);
+        assert_eq!(result.line_ending_change.map(|change| change.line_count), Some(1));
+    }
+
+    #[test]
+    fn ignoring_trim_whitespace_names_the_line_endings_it_ignores() {
+        let options = DiffOptions { ignore_trim_whitespace: true, ..DiffOptions::default() };
+
+        let result = diff_lines(&Text::new("a\r\n"), &Text::new("a \n"), &options);
+
+        assert!(result.is_identical());
+        assert_eq!(result.line_ending_change.map(|change| change.line_count), Some(1));
+    }
+
+    #[test]
+    fn line_endings_are_not_looked_at_by_default_options() {
+        assert_eq!(diff("a\r\nb\n", "a\nb\n").line_ending_change, None);
     }
 
     #[test]

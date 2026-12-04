@@ -3,6 +3,7 @@
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2};
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use rustext_diff::{
     CollapseOptions, DiffOptions, GitHunkPick, Hunk, LineDiff, LineRange, LineSelection, PatchDirection, build_patch,
     git_hunk_picks, unified_diff,
@@ -382,4 +383,35 @@ fn a_host_diff_beyond_the_texts_is_drawn_in_every_view() {
         harness.key_press_modifiers(Modifiers::ALT, Key::F2);
         harness.run();
     }
+}
+
+const LINE_ENDING_NOTICE: &str = "Line endings differ: CRLF → LF (2 lines not marked as changed)";
+
+#[test]
+fn ignored_line_endings_are_named_once_above_the_diff() {
+    let diff_options = DiffOptions { ignore_line_endings: true, ..DiffOptions::default() };
+    let config = DiffViewConfig { diff_options, ..side_by_side() };
+
+    let harness = harness("a\r\nb\r\nc\r\n", "a\nB\nc\n", config);
+
+    assert!(harness.query_by_label(LINE_ENDING_NOTICE).is_some());
+    assert_eq!(harness.state().document.diff().hunks.len(), 1);
+}
+
+#[test]
+fn no_line_ending_notice_when_line_endings_are_changes() {
+    let harness = harness("a\r\nb\r\nc\r\n", "a\nB\nc\n", side_by_side());
+
+    assert!(harness.query_by_label(LINE_ENDING_NOTICE).is_none());
+    assert_eq!(harness.state().document.diff().hunks[0].new, LineRange::new(0, 3));
+}
+
+#[test]
+fn a_host_diff_ignoring_line_endings_gets_the_notice() {
+    let hunk = Hunk { old: LineRange::new(1, 2), new: LineRange::new(1, 2), inner_changes: Vec::new() };
+    let diff = LineDiff { hunks: vec![hunk], old_line_count: 3, new_line_count: 3, ..LineDiff::default() };
+
+    let harness = harness_of(DiffDocument::with_diff("a\r\nb\r\nc\r\n", "a\nB\nc\n", diff), side_by_side());
+
+    assert!(harness.query_by_label(LINE_ENDING_NOTICE).is_some());
 }

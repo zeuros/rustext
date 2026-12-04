@@ -159,8 +159,9 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
     the code in completion, signature help and references)
   - [x] A CRLF / LF preference for new lines (`EditingConfig::new_line_ending`: the text's line
     ending or a fixed one; pasted, typed and snippet line breaks normalized to it; D50)
-  - [ ] `DiffOptions::ignore_line_endings`: lines whose only change is CRLF ↔ LF (`core.autocrlf`)
+  - [x] `DiffOptions::ignore_line_endings`: lines whose only change is CRLF ↔ LF (`core.autocrlf`)
     are not changes, and the diff says once that the line endings differ (not silently hidden)
+    (`LineDiff::line_ending_change`, a notice row above the diff; off by default, D51)
   - [x] `EditorView::open_find(replace)` for a host's toolbar, focusing the query
     (`EditorView::open_find(&state, shows_replace)` / `close_find`, the Ctrl+F code path;
     `DiffDocument::open_find` on the side focused last)

@@ -4,7 +4,7 @@
 use rustext_core::Text;
 use rustext_diff::line_diff::{git_line_count, raw_line};
 use rustext_diff::merge::{MergeInput, Resolution, merge_regions, merged_text};
-use rustext_diff::{DiffOptions, diff_lines, inline_rows, side_by_side_rows};
+use rustext_diff::{DiffOptions, Hunk, LineRange, diff_lines, inline_rows, side_by_side_rows};
 
 struct Random(u64);
 
@@ -88,6 +88,43 @@ fn row_layouts_rebuild_both_texts() {
         }
         rebuilt.extend((old_line..git_line_count(&old)).map(|line| raw(&old, line)));
         assert_eq!(rebuilt, new.to_string(), "case {case}: hunks");
+    }
+}
+
+/// The text with every CRLF read as LF.
+fn with_lf(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
+#[test]
+fn ignoring_line_endings_hides_only_them_and_counts_them() {
+    let mut random = Random(0x1e0f_c4a7_9b3d_2e51);
+    let options = DiffOptions { ignore_line_endings: true, ..DiffOptions::default() };
+    for case in 0..2_000 {
+        let old = random_text(&mut random);
+        let new = edited(&old, &mut random);
+        let diff = diff_lines(&old, &new, &options);
+
+        // Applying every hunk to the old text gives the new one, up to line endings.
+        let mut rebuilt = String::new();
+        let mut old_line = 0;
+        let mut hidden_line_count = 0;
+        for hunk in diff.hunks.iter().chain([&Hunk {
+            old: LineRange::new(git_line_count(&old), git_line_count(&old)),
+            new: LineRange::new(git_line_count(&new), git_line_count(&new)),
+            inner_changes: Vec::new(),
+        }]) {
+            let new_start = hunk.new.start - (hunk.old.start - old_line);
+            for (offset, line) in (old_line..hunk.old.start).enumerate() {
+                rebuilt.push_str(&raw(&old, line));
+                hidden_line_count += usize::from(raw(&old, line) != raw(&new, new_start + offset));
+            }
+            rebuilt.extend(hunk.new.iter().map(|line| raw(&new, line)));
+            old_line = hunk.old.end;
+        }
+        assert_eq!(with_lf(&rebuilt), with_lf(&new.to_string()), "case {case}: hunks");
+        let counted = diff.line_ending_change.map_or(0, |change| change.line_count);
+        assert_eq!(counted, hidden_line_count, "case {case}: hidden line endings");
     }
 }
 

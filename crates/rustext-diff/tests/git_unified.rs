@@ -92,6 +92,20 @@ fn git_hunks_ignoring_whitespace_are_read() {
     }
 }
 
+#[test]
+fn git_hunks_ignoring_line_endings_say_the_endings_differ() {
+    if !git_available() {
+        return;
+    }
+    let (old, new) = ("a\r\nb\r\nc\r\n", "a\nB\nc\n");
+    let patch = git_diff("ignore-cr-at-eol", old, new, &["--ignore-cr-at-eol", "-U0"]);
+
+    let diff = unified_diff(&patch, &old.into(), &new.into(), &DiffOptions::default()).unwrap();
+
+    assert_eq!(diff.hunks.len(), 1, "{patch}");
+    assert_eq!(diff.line_ending_change.map(|change| change.line_count), Some(2), "{patch}");
+}
+
 /// For each hunk of the patch, the indices of its removed and added lines in its body.
 fn changed_body_lines(patch: &str) -> Vec<(usize, Vec<usize>)> {
     let mut hunks: Vec<Vec<&str>> = Vec::new();

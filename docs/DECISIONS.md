@@ -791,6 +791,32 @@ preference Monaco lacks.
   sets the preference on `DiffDocument::new.config` and `MergeDocument::result.config`; the
   read-only sides never write line breaks.
 
+## D51. Ignored line endings are named once, never hidden
+
+With Git's `core.autocrlf` a file can differ from its index version only by CRLF ↔ LF, which
+marks every line as changed and drowns the real changes. `DiffOptions::ignore_line_endings`
+diffs a CRLF line as its LF twin; Monaco normalizes line endings in its models, so its diff hides
+the change without a word. Here the diff says it once instead:
+
+- `LineDiff::line_ending_change` (`rustext_diff::line_ending_change`) counts the lines the diff
+  calls unchanged whose line ending differs, with each text's style (LF, CRLF or mixed). The
+  `DiffEditor` shows it in one row above both sides, in the code lenses' font and colour, which
+  doesn't scroll away and doesn't touch the rows' alignment: "Line endings differ: CRLF → LF (12
+  lines not marked as changed)". A changed line keeps its real ending but gets no inner change
+  for it.
+- Off by default. rustext-diff's contract is Git's: `is_identical` means Git sees no change, and
+  staging every changed line gives the new text. With the option on, both stop holding for
+  ending-only lines, so the host turns it on when it knows the endings are noise (`core.autocrlf`
+  set, or a user's "ignore line endings" toggle).
+- `ignore_trim_whitespace` already read a `\r` before `\n` as trailing whitespace (as Git's
+  `--ignore-space-at-eol`); it now reports the endings it ignored the same way.
+- Host diffs (D40): `unified_diff` and `DiffDocument::set_diff` (when the host's `LineDiff` has
+  none) compute it from the texts, so Git's `--ignore-cr-at-eol` or autocrlf'd hunks get the
+  notice too. A missing final newline stays a change in every mode.
+- Patches (`build_patch`): an ending-only line is in no hunk, so no patch carries it: it stays as
+  the side the patch is applied to has it, neither staged nor reverted; the lines a patch does
+  carry keep their own endings. `tests/git_apply.rs` checks every selection with `git apply`.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

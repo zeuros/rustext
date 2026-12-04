@@ -233,6 +233,7 @@ All `languages.register*Provider`. Design here: see DECISIONS D9.
 | Collapse unchanged regions, expand on click | `hideUnchangedRegions.{enabled, contextLineCount, minimumLineCount, revealLineCount}` | P0 | done |
 | Folding in both sides of a diff | each side's `folding` | P2 | done: rows of a fold hidden on both sides, aligned (D31) |
 | Ignore trim whitespace | `ignoreTrimWhitespace` | P0 | done |
+| Ignore line endings (CRLF ↔ LF) | none: Monaco's models normalize line endings, so the change is hidden silently | P1 | done: `DiffOptions::ignore_line_endings` (off by default), named once in a notice row above the diff (`LineDiff::line_ending_change`, D51) |
 | +/- indicators, revert arrows in the gutter | `renderIndicators`, `renderMarginRevertIcon`, `renderGutterMenu` | P1 | done |
 | Overview ruler of changes | `renderOverviewRuler` | P0 | done |
 | Resizable split | `enableSplitViewResizing`, `splitViewDefaultRatio` | P1 | done |

@@ -15,7 +15,8 @@ use rustext_core::style::LineStyler;
 use rustext_core::{Command, EditingConfig, EditorState, Selection, Selections, Text};
 use rustext_diff::{
     CollapseOptions, Collapsing, DiffColors, DiffOptions, LineDiff, LineRange, LineSelection, RowKind, WrapPoints,
-    diff_lines, inline_layout, inner_change_decorations, move_code_lenses, side_by_side_layouts, side_by_side_rows,
+    diff_lines, inline_layout, inner_change_decorations, line_ending_change, move_code_lenses, side_by_side_layouts,
+    side_by_side_rows,
 };
 
 use crate::code_editor::{CodeEditor, EditorResponse, EditorView, Foreign, MouseTarget, ViewConfig, to_rgba};
@@ -24,6 +25,7 @@ use crate::theme::EditorTheme;
 
 mod accessible_viewer;
 mod document;
+mod line_ending_notice;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum DiffViewMode {
@@ -234,7 +236,8 @@ impl<'a> DiffEditor<'a> {
     pub fn show(mut self, ui: &mut Ui) -> DiffResponse {
         self.document.old.config.read_only = !self.config.old_editable;
         self.document.refresh_diff(&self.config.diff_options);
-        let rect = ui.available_rect_before_wrap();
+        let full_rect = ui.available_rect_before_wrap();
+        let rect = self.show_line_ending_notice(ui, full_rect);
         let mode = if self.config.mode == DiffViewMode::SideBySide && rect.width() < self.config.inline_below_width {
             DiffViewMode::Inline
         } else {
@@ -259,7 +262,7 @@ impl<'a> DiffEditor<'a> {
             ui.ctx().request_repaint();
         }
         self.show_accessible_viewer(ui, rect);
-        ui.advance_cursor_after_rect(rect);
+        ui.advance_cursor_after_rect(full_rect);
         response
     }
 

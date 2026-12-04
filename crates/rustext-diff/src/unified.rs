@@ -8,6 +8,7 @@ use std::time::Instant;
 use rustext_core::Text;
 
 use crate::line_diff::{DiffOptions, LineDiff, LineRange, git_line_count, line_diff_of};
+use crate::line_endings::line_ending_change;
 use crate::patch::LineSelection;
 
 /// Why a unified diff doesn't describe the two texts. Lines are counted from 0 in the patch.
@@ -177,7 +178,10 @@ pub fn unified_diff(patch: &str, old: &Text, new: &Text, options: &DiffOptions) 
     })?;
     line_ranges.extend(change.map(|(_, old_lines, new_lines)| (old_lines, new_lines)));
 
-    Ok(line_diff_of(old, new, line_ranges.into_iter(), options, started_at))
+    let mut line_diff = line_diff_of(old, new, line_ranges.into_iter(), options, started_at);
+    // Git may have paired lines whose ending differs (`--ignore-cr-at-eol`, `-w`, `core.autocrlf`).
+    line_diff.line_ending_change = line_ending_change(&line_diff, old, new);
+    Ok(line_diff)
 }
 
 /// Lines picked in one of Git's hunks, numbered as Git prints them.

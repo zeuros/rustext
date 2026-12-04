@@ -23,6 +23,11 @@ const TEXT_PAIRS: &[(&str, &str)] = &[
     ("whole\nfile\n", ""),
 ];
 
+/// Pairs whose line endings change around and inside the changed lines, diffed with
+/// `ignore_line_endings`.
+const LINE_ENDING_PAIRS: &[(&str, &str)] =
+    &[("a\r\nb\r\nc\r\n", "a\nB\nc\n"), ("a\nb\nc\n", "a\r\nx\r\ny\nc\r\n"), ("a\r\nb\nc", "a\nc\r\nd")];
+
 fn git_available() -> bool {
     Command::new("git").arg("--version").output().is_ok_and(|output| output.status.success())
 }
@@ -122,15 +127,17 @@ fn expected(diff: &LineDiff, old: &Text, new: &Text, selection: &LineSelection, 
     result.concat()
 }
 
-fn check_every_selection(direction: PatchDirection) {
+/// Applies the patch of every selection of every pair, and returns how many patches were applied
+/// (`None` without git).
+fn check_every_selection(direction: PatchDirection, pairs: &[(&str, &str)], options: &DiffOptions) -> Option<usize> {
     if !git_available() {
         eprintln!("git not installed: skipped");
-        return;
+        return None;
     }
     let mut applied_patch_count = 0;
-    for (pair_index, (old_content, new_content)) in TEXT_PAIRS.iter().enumerate() {
+    for (pair_index, (old_content, new_content)) in pairs.iter().enumerate() {
         let (old, new) = (Text::new(old_content), Text::new(new_content));
-        let diff = diff_lines(&old, &new, &DiffOptions::default());
+        let diff = diff_lines(&old, &new, options);
         let changed = changed_lines(&diff);
         assert!(changed.len() <= 12, "too many combinations");
 
@@ -138,7 +145,7 @@ fn check_every_selection(direction: PatchDirection) {
             let selection = selection_of(&changed, mask);
             let Some(patch) = build_patch(&diff, &old, &new, &selection, direction, FILE_NAME) else { continue };
             applied_patch_count += 1;
-            let name = format!("{direction:?}-{pair_index}-{mask}");
+            let name = format!("{direction:?}-{}-{pair_index}-{mask}", options.ignore_line_endings);
             let applied = match direction {
                 PatchDirection::Stage => {
                     let repository = repository_with(&name, old_content);
@@ -162,16 +169,31 @@ fn check_every_selection(direction: PatchDirection) {
             );
         }
     }
-    // Sum over the pairs of 2^(changed lines) - 1 non-empty selections.
-    assert_eq!(applied_patch_count, 79);
+    Some(applied_patch_count)
 }
+
+/// Sum over `TEXT_PAIRS` of 2^(changed lines) - 1 non-empty selections.
+const TEXT_PAIRS_SELECTION_COUNT: usize = 79;
 
 #[test]
 fn staging_any_selection_with_git_apply() {
-    check_every_selection(PatchDirection::Stage);
+    let applied = check_every_selection(PatchDirection::Stage, TEXT_PAIRS, &DiffOptions::default());
+    assert!(applied.is_none_or(|count| count == TEXT_PAIRS_SELECTION_COUNT));
 }
 
 #[test]
 fn reverting_any_selection_with_git_apply() {
-    check_every_selection(PatchDirection::Revert);
+    let applied = check_every_selection(PatchDirection::Revert, TEXT_PAIRS, &DiffOptions::default());
+    assert!(applied.is_none_or(|count| count == TEXT_PAIRS_SELECTION_COUNT));
+}
+
+/// Lines differing only by their ending are in no hunk: a patch leaves them as the side it is
+/// applied to has them, and the lines it does carry keep their own endings.
+#[test]
+fn staging_and_reverting_with_line_endings_ignored() {
+    let options = DiffOptions { ignore_line_endings: true, ..DiffOptions::default() };
+    for direction in [PatchDirection::Stage, PatchDirection::Revert] {
+        let applied = check_every_selection(direction, LINE_ENDING_PAIRS, &options);
+        assert!(applied.is_none_or(|count| count > 0));
+    }
 }

@@ -11,7 +11,7 @@ mod accessibility;
 mod assist;
 mod clipboard;
 mod code_actions;
-mod code_lens;
+pub(crate) mod code_lens;
 mod completion;
 mod config;
 mod find;

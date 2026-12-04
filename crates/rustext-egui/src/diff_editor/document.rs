@@ -54,8 +54,12 @@ impl DiffDocument {
 
     /// Shows the host's diff of the current texts, whose line ranges must fit them. rustext stops
     /// computing the diff, also after edits, until the next `set_diff` or `set_texts`: the host
-    /// diffs the edited text again (see `DiffResponse::diff_changed`).
-    pub fn set_diff(&mut self, diff: LineDiff) {
+    /// diffs the edited text again (see `DiffResponse::diff_changed`). Without a
+    /// `line_ending_change`, rustext finds the one of its unchanged lines (D51).
+    pub fn set_diff(&mut self, mut diff: LineDiff) {
+        if diff.line_ending_change.is_none() {
+            diff.line_ending_change = line_ending_change(&diff, self.old.text(), self.new.text());
+        }
         self.diff = diff;
         self.expanded_old_lines.clear();
         self.selected_removed_lines.clear();
