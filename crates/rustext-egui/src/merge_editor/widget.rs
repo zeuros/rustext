@@ -93,6 +93,8 @@ fn result_decorations(document: &MergeDocument, theme: &EditorTheme) -> Vec<Deco
 /// What the merge editor did this frame.
 pub struct MergeResponse {
     pub result_changed: bool,
+    /// The region whose note (`MergeDocument::set_region_note`) was clicked this frame.
+    pub clicked_note: Option<usize>,
 }
 
 pub struct MergeEditor<'a> {
@@ -214,13 +216,15 @@ impl<'a> MergeEditor<'a> {
         }
 
         let decorations = result_decorations(document, theme);
+        let (note_lenses, note_regions) = document.note_lenses();
         let result_response = ui
             .scope_builder(UiBuilder::new().max_rect(result_rect), |ui| {
                 let mut editor =
                     CodeEditor::new(&mut document.result, &mut document.result_view, view_config, theme, keymap)
                         .id_salt("rustext-merge-result")
                         .aria_label("Result")
-                        .decorations(&decorations);
+                        .decorations(&decorations)
+                        .code_lenses(&note_lenses);
                 if let Some(styler) = result_styler.take() {
                     editor = editor.styler(styler);
                 }
@@ -261,7 +265,10 @@ impl<'a> MergeEditor<'a> {
         if row_height > 0.0 && document.sync_result_scroll(row_height) {
             ui.ctx().request_repaint();
         }
-        MergeResponse { result_changed: result_response.outcome.text_changed() }
+        MergeResponse {
+            result_changed: result_response.outcome.text_changed(),
+            clicked_note: result_response.clicked_code_lens.map(|index| note_regions[index]),
+        }
     }
 }
 

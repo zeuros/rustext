@@ -727,6 +727,24 @@ and would replace the HTML.
   aren't read as formatted code.
 - The HTML is built before the command runs, so a cut gets the text it deletes.
 
+## D47. The host writes a region's text and a note on it
+
+A host resolving conflicts with help (GitCraft asks an AI) writes a region's result itself:
+`MergeDocument::set_region_text(region, text)`. It is one edit of the result, so Ctrl+Z takes it
+back, and the user's selections are mapped through it rather than moved to the region (`accept`
+moves the cursor because the user clicked there; the host's answer may arrive while they type
+elsewhere). The region counts as decided, `RegionChoice::Text` next to
+`RegionChoice::Resolution(_)` and `RegionChoice::Lines(_)` (D45): the host decided, as a click on "Accept ours" does, and the note
+says how. When the replaced text ended with a line break and the new one doesn't, the line break
+is added (with the region's own `\r\n` or `\n`), since a text without it would join the next
+region's first line.
+
+The note (`set_region_note`, `clear_region_note`) is the result editor's code lens above the
+region's first line (D25's application lenses), not a new kind of decoration: it takes a row of
+its own, follows the region through edits, and a click on it is `MergeResponse::clicked_note`
+with the region's index, so the host can offer the AI's reasoning, accept or retry. Notes stay
+until the host clears them: only the host knows whether a later `accept` makes its note stale.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

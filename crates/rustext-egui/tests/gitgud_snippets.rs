@@ -109,9 +109,10 @@ fn integration_guide_snippets_work() {
             });
 
             ui.allocate_ui(Vec2::new(1200.0, 350.0), |ui| {
-                MergeEditor::new(&mut gitgud.merge, &gitgud.view_config, &gitgud.theme, &gitgud.keymap)
+                let response = MergeEditor::new(&mut gitgud.merge, &gitgud.view_config, &gitgud.theme, &gitgud.keymap)
                     .labels("Ours: HEAD (main)", "Theirs: feature")
                     .show(ui);
+                if let Some(_conflict) = response.clicked_note {}
             });
         },
         gitgud,

@@ -151,7 +151,8 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
     before its own shortcut
   - [ ] Conflict-marker parsing (with `conflict-marker-size`) into `MergeRegion`s
   - [x] Per-line merge picks (`LinePicks`, `MergeDocument::pick_line`, a check box per conflict line; D45)
-  - [ ] `MergeDocument::set_region_text` and a note on a conflict
+  - [x] `MergeDocument::set_region_text` and a note on a conflict (a code lens above the region,
+    `MergeResponse::clicked_note`; D47)
 - P1
   - [ ] A font family in `ViewConfig`
   - [ ] A CRLF / LF preference for new lines
@@ -186,6 +187,10 @@ real server. Every feature is a commit on `main`.
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- `MergeDocument::set_region_text`: the host's text for a region, one undoable edit that leaves
+  the user's cursor where it was, the region decided as `RegionChoice::Text` (next to
+  `Resolution` and `Lines`, now public); `set_region_note` shows a note as a code lens above the
+  region in the result, a click on it is `MergeResponse::clicked_note` (D47). The scroll sync moved to `merge_editor/scroll.rs`.
 - `MergeDocument::revision`: grows when the result's text (edits, undo, `accept`) or a chosen
   resolution or line pick changes, so the host caches what it derives from the merge (a choice
   that leaves the text alike still counts: the decorations and unresolved count changed).

@@ -1,6 +1,6 @@
 //! Drives the `MergeEditor` headlessly through its toolbar.
 
-use egui::Vec2;
+use egui::{Event, Modifiers, PointerButton, Vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use rustext_egui::{EditorTheme, Keymap, MergeDocument, MergeEditor, ViewConfig};
@@ -12,6 +12,7 @@ struct Fixture {
     view_config: ViewConfig,
     theme: EditorTheme,
     keymap: Keymap,
+    clicked_notes: Vec<usize>,
 }
 
 fn harness(base: &str, ours: &str, theirs: &str) -> Harness<'static, Fixture> {
@@ -20,10 +21,13 @@ fn harness(base: &str, ours: &str, theirs: &str) -> Harness<'static, Fixture> {
         view_config: ViewConfig { cursor_blinking: false, ..ViewConfig::default() },
         theme: EditorTheme::dark(),
         keymap: Keymap::vscode(),
+        clicked_notes: Vec::new(),
     };
     let mut harness = Harness::builder().with_size(Vec2::new(WIDTH, 600.0)).with_step_dt(1.0 / 60.0).build_ui_state(
         |ui, fixture: &mut Fixture| {
-            MergeEditor::new(&mut fixture.document, &fixture.view_config, &fixture.theme, &fixture.keymap).show(ui);
+            let response =
+                MergeEditor::new(&mut fixture.document, &fixture.view_config, &fixture.theme, &fixture.keymap).show(ui);
+            fixture.clicked_notes.extend(response.clicked_note);
         },
         fixture,
     );
@@ -71,6 +75,29 @@ fn the_result_scrolls_with_the_inputs_and_settles() {
     harness.run();
     let inputs_scroll = harness.state().document.theirs_view.scroll_offset.y;
     assert!((inputs_scroll - 30.0 * row_height).abs() < 1.0, "inputs scrolled to {inputs_scroll}");
+}
+
+#[test]
+fn clicking_a_note_reports_its_region() {
+    let mut harness = harness("a\nx\nb\n", "a\nours\nb\n", "a\ntheirs\nb\n");
+    let conflict = harness.state().document.conflict_indexes()[0];
+    harness.state_mut().document.set_region_text(conflict, "merged\n");
+    harness.state_mut().document.set_region_note(conflict, "Suggested by AI");
+    harness.run();
+
+    // Result rows: line 0, the note above line 1, line 1.
+    let note = harness.state().document.result_view.geometry().unwrap().cell_center(1, 2);
+    for pressed in [true, false] {
+        harness.event(Event::PointerButton {
+            pos: note,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+        harness.run();
+    }
+
+    assert_eq!(harness.state().clicked_notes, vec![conflict]);
 }
 
 #[test]

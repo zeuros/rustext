@@ -175,6 +175,14 @@ MergeEditor::new(&mut document, &view_config, &theme, &keymap)
 // (a preview, the dirty flag) only when it does.
 ```
 
+A host's own text for a conflict (an AI suggestion), with a note above it in the result:
+
+```rust
+document.set_region_text(conflict, &suggestion); // undoable, counts as decided
+document.set_region_note(conflict, "Suggested by AI: click for its reasoning");
+// response.clicked_note == Some(conflict) when the note is clicked.
+```
+
 Conflicts follow git's rules (checked against `git merge-file` on 300 generated cases).
 `rustext_diff::merge::text_with_conflict_markers` writes git's `<<<<<<<` form when needed.
 
