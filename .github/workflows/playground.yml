@@ -10,7 +10,23 @@ permissions:
   contents: write
 
 jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag matches the workspace version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "rustext-egui") | .version')
+          test "v$version" = "$GITHUB_REF_NAME" || {
+            echo "::error::tag $GITHUB_REF_NAME but the workspace version is $version"
+            exit 1
+          }
+
   build:
+    needs: check-version
     strategy:
       fail-fast: false
       matrix:
@@ -74,7 +90,17 @@ jobs:
           name: rustext-playground-${{ matrix.target }}
           path: rustext-playground-${{ matrix.target }}.*
 
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          files: rustext-playground-${{ matrix.target }}.*
+          pattern: rustext-playground-*
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          # Adds the binaries to the release release-plz created with its changelog.
+          files: rustext-playground-*

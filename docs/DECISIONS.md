@@ -528,6 +528,22 @@ severity's color, as Monaco's markers do).
 - Only the marks on the minimap's shown lines are painted, so a thousand matches cost nothing
   off screen.
 
+## D36. Releases: crates.io, one shared version, release-plz from conventional commits
+
+The crates are published to crates.io (`rustext-demo` is not), so a version never changes once
+out, GitCraft depends on `rustext-egui = "0.x"` rather than a git revision, and its Dependabot
+opens the updates.
+
+- One version for every crate (`[workspace.package]`, `version_group` in `release-plz.toml`) and
+  one `vX.Y.Z` tag: the crates are used together, and a host pins them together.
+- release-plz opens a release pull request on each push to `main`, the bump read from the
+  conventional commits (`feat!` / `BREAKING CHANGE` breaking) and checked by `cargo-semver-checks`;
+  merging it publishes in dependency order, tags, and creates the release with `CHANGELOG.md`'s
+  entry. `playground.yml` then adds the six playground binaries to that release, after checking
+  that the tag matches the workspace version.
+- The `CARGO_REGISTRY_TOKEN` secret publishes to crates.io; `RELEASE_PLZ_TOKEN` replaces
+  `GITHUB_TOKEN` so the release pull request runs CI and the tag starts `playground.yml`.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

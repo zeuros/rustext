@@ -1,0 +1,60 @@
+name: Release-plz
+
+# On every push to main: open or update the release pull request, and release what it bumped once
+# it is merged. RELEASE_PLZ_TOKEN (a fine-grained token with contents and pull-requests write) is
+# used instead of GITHUB_TOKEN, whose pull requests and tags would not start ci.yml or playground.yml.
+# CARGO_REGISTRY_TOKEN publishes to crates.io, including the first publish of each crate.
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  release:
+    if: github.repository_owner == 'zeuros'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: release-plz/action@v0.5
+        with:
+          command: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+  release-pr:
+    if: github.repository_owner == 'zeuros'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: release-plz-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux system dependencies (semver checks build rustext-egui)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
+            libxrandr-dev libxi-dev libgl1-mesa-dev
+
+      - uses: release-plz/action@v0.5
+        with:
+          command: release-pr
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}

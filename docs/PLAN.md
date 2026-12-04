@@ -109,6 +109,9 @@ A milestone is done when: its boxes are ticked, `cargo test --workspace` and
 - [x] Release pipeline `.github/workflows/playground.yml`: gitgud's six targets (Linux x64/arm64
   on ubuntu-22.04, Windows x64/arm64, macOS x64/arm64), `cargo build -p rustext-demo --release
   --target`, a .tar.gz / .zip per target uploaded on main pushes, attached to a release on `v*` tags
+- [x] Releases (D36): crates published to crates.io through release-plz (`release-plz.toml`,
+  `release-plz.yml`), one shared version and `vX.Y.Z` tag, `CHANGELOG.md`; one release job adds the
+  playground binaries once the tag matches the workspace version
 - [x] Documents and tabs: Open file / Open folder / Save / Save as (rfd, `xdg-portal`), close tab,
   dirty dot, files dropped on the window open, `rustext-demo <file|folder>`, options panel toggled
 
@@ -166,7 +169,7 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M16 in order (P0 first: `rustext-egui` with `egui` default features off). `playground.yml` not yet run on GitHub. One commit per item, with tests and docs; stop
+**Next**: M16 in order (P0 first: `rustext-egui` with `egui` default features off). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):

@@ -1,0 +1,44 @@
+# Releases: release-plz opens a release pull request from the conventional commits on main; merging
+# it publishes the crates to crates.io, tags vX.Y.Z and creates the GitHub Release (DECISIONS D36).
+# Every crate shares the workspace version, and rustext-egui, which depends on the others, carries
+# the one tag, release and changelog.
+
+[workspace]
+semver_check = true
+changelog_update = false
+git_tag_enable = false
+git_release_enable = false
+
+[[package]]
+name = "rustext-core"
+version_group = "rustext"
+
+[[package]]
+name = "rustext-syntax"
+version_group = "rustext"
+
+[[package]]
+name = "rustext-diff"
+version_group = "rustext"
+
+[[package]]
+name = "rustext-lsp"
+version_group = "rustext"
+
+[[package]]
+name = "rustext-workspace"
+version_group = "rustext"
+
+[[package]]
+name = "rustext-egui"
+version_group = "rustext"
+changelog_update = true
+changelog_path = "CHANGELOG.md"
+changelog_include = ["rustext-core", "rustext-syntax", "rustext-diff", "rustext-lsp", "rustext-workspace"]
+git_tag_enable = true
+git_tag_name = "v{{ version }}"
+git_release_enable = true
+
+[[package]]
+name = "rustext-demo"
+release = false
