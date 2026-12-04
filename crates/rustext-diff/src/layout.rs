@@ -15,9 +15,10 @@ pub enum RowKind {
     Modified,
 }
 
-/// One row of a side-by-side view. A missing line is padding on that side.
+/// One row of a diff view, side by side or inline: the old and new lines it shows. A missing
+/// line is padding on that side (side by side) or a line only one text has (inline).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct SideBySideRow {
+pub struct DiffRow {
     pub old_line: Option<usize>,
     pub new_line: Option<usize>,
     pub kind: RowKind,
@@ -25,14 +26,18 @@ pub struct SideBySideRow {
     pub hunk_index: Option<usize>,
 }
 
-/// One row of an inline (unified) view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct InlineRow {
-    pub old_line: Option<usize>,
-    pub new_line: Option<usize>,
-    pub kind: RowKind,
-    pub hunk_index: Option<usize>,
+impl DiffRow {
+    /// A row of a line both texts have, outside any hunk.
+    pub fn unchanged(old_line: usize, new_line: usize) -> Self {
+        Self { old_line: Some(old_line), new_line: Some(new_line), kind: RowKind::Unchanged, hunk_index: None }
+    }
 }
+
+/// One row of a side-by-side view.
+pub type SideBySideRow = DiffRow;
+
+/// One row of an inline (unified) view.
+pub type InlineRow = DiffRow;
 
 /// Rows of a side-by-side view: a hunk's old and new lines face each other, the shorter side
 /// padded after its lines.
@@ -41,12 +46,7 @@ pub fn side_by_side_rows(diff: &LineDiff) -> Vec<SideBySideRow> {
     let (mut old_line, mut new_line) = (0, 0);
     for (hunk_index, hunk) in diff.hunks.iter().enumerate() {
         while old_line < hunk.old.start {
-            rows.push(SideBySideRow {
-                old_line: Some(old_line),
-                new_line: Some(new_line),
-                kind: RowKind::Unchanged,
-                hunk_index: None,
-            });
+            rows.push(DiffRow::unchanged(old_line, new_line));
             old_line += 1;
             new_line += 1;
         }
@@ -59,18 +59,13 @@ pub fn side_by_side_rows(diff: &LineDiff) -> Vec<SideBySideRow> {
                 (Some(_), None) => RowKind::Removed,
                 _ => RowKind::Added,
             };
-            rows.push(SideBySideRow { old_line: old, new_line: new, kind, hunk_index: Some(hunk_index) });
+            rows.push(DiffRow { old_line: old, new_line: new, kind, hunk_index: Some(hunk_index) });
         }
         old_line = hunk.old.end;
         new_line = hunk.new.end;
     }
     while old_line < diff.old_line_count {
-        rows.push(SideBySideRow {
-            old_line: Some(old_line),
-            new_line: Some(new_line),
-            kind: RowKind::Unchanged,
-            hunk_index: None,
-        });
+        rows.push(DiffRow::unchanged(old_line, new_line));
         old_line += 1;
         new_line += 1;
     }
@@ -81,26 +76,20 @@ pub fn side_by_side_rows(diff: &LineDiff) -> Vec<SideBySideRow> {
 pub fn inline_rows(diff: &LineDiff) -> Vec<InlineRow> {
     let mut rows = Vec::with_capacity(diff.old_line_count + diff.added_line_count());
     let (mut old_line, mut new_line) = (0, 0);
-    let unchanged = |old_line, new_line| InlineRow {
-        old_line: Some(old_line),
-        new_line: Some(new_line),
-        kind: RowKind::Unchanged,
-        hunk_index: None,
-    };
     for (hunk_index, hunk) in diff.hunks.iter().enumerate() {
         while old_line < hunk.old.start {
-            rows.push(unchanged(old_line, new_line));
+            rows.push(DiffRow::unchanged(old_line, new_line));
             old_line += 1;
             new_line += 1;
         }
         let hunk_index = Some(hunk_index);
-        rows.extend(hunk.old.iter().map(|line| InlineRow {
+        rows.extend(hunk.old.iter().map(|line| DiffRow {
             old_line: Some(line),
             new_line: None,
             kind: RowKind::Removed,
             hunk_index,
         }));
-        rows.extend(hunk.new.iter().map(|line| InlineRow {
+        rows.extend(hunk.new.iter().map(|line| DiffRow {
             old_line: None,
             new_line: Some(line),
             kind: RowKind::Added,
@@ -110,7 +99,7 @@ pub fn inline_rows(diff: &LineDiff) -> Vec<InlineRow> {
         new_line = hunk.new.end;
     }
     while old_line < diff.old_line_count {
-        rows.push(unchanged(old_line, new_line));
+        rows.push(DiffRow::unchanged(old_line, new_line));
         old_line += 1;
         new_line += 1;
     }

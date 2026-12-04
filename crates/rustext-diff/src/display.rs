@@ -9,7 +9,7 @@ use rustext_core::structure::FoldRange;
 use rustext_core::style::Rgba;
 use rustext_core::{Position, Text};
 
-use crate::layout::{CollapseOptions, RowKind, Segment, collapse_unchanged, inline_rows, side_by_side_rows};
+use crate::layout::{CollapseOptions, DiffRow, RowKind, Segment, collapse_unchanged, inline_rows, side_by_side_rows};
 use crate::line_diff::{LineDiff, LineRange};
 
 /// Colors of a diff, as data (the widget's theme provides them).
@@ -69,14 +69,6 @@ fn push_line_rows(rows: &mut Vec<DisplayRow>, first: DisplayRow, line: Option<us
     }
     let shown = 1 + if line.is_some() { points.len() } else { 0 };
     rows.extend((shown..height).map(|_| DisplayRow::new(RowContent::Padding)));
-}
-
-/// One row of either layout, before it becomes a `DisplayRow` for one side.
-struct DiffRow {
-    old_line: Option<usize>,
-    new_line: Option<usize>,
-    kind: RowKind,
-    hunk_index: Option<usize>,
 }
 
 /// The header row above `row` when it is the first row of a hunk: a code lens row for the
@@ -216,15 +208,7 @@ pub fn side_by_side_layouts(
     colors: &DiffColors,
     wraps: &WrapPoints<'_>,
 ) -> (DisplayLayout, DisplayLayout) {
-    let rows: Vec<DiffRow> = side_by_side_rows(diff)
-        .into_iter()
-        .map(|row| DiffRow {
-            old_line: row.old_line,
-            new_line: row.new_line,
-            kind: row.kind,
-            hunk_index: row.hunk_index,
-        })
-        .collect();
+    let rows = side_by_side_rows(diff);
     let (old_moved, new_moved) = (MovedLines::of(diff, true), MovedLines::of(diff, false));
     let is_folded = rows_hidden_by_folds(
         &rows,
@@ -279,15 +263,7 @@ pub fn inline_layout(
     colors: &DiffColors,
     new_wrap_points: &[Vec<usize>],
 ) -> DisplayLayout {
-    let rows: Vec<DiffRow> = inline_rows(diff)
-        .into_iter()
-        .map(|row| DiffRow {
-            old_line: row.old_line,
-            new_line: row.new_line,
-            kind: row.kind,
-            hunk_index: row.hunk_index,
-        })
-        .collect();
+    let rows = inline_rows(diff);
     let (old_moved, new_moved) = (MovedLines::of(diff, true), MovedLines::of(diff, false));
     let is_folded = rows_hidden_by_folds(&rows, [(&[], true), (collapsing.new_folds.as_slice(), false)]);
     let mut display_rows = Vec::with_capacity(rows.len());

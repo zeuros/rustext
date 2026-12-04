@@ -20,7 +20,8 @@ pub use display::{
     inner_change_decorations, move_code_lenses, side_by_side_layouts,
 };
 pub use layout::{
-    CollapseOptions, InlineRow, RowKind, Segment, SideBySideRow, collapse_unchanged, inline_rows, side_by_side_rows,
+    CollapseOptions, DiffRow, InlineRow, RowKind, Segment, SideBySideRow, collapse_unchanged, inline_rows,
+    side_by_side_rows,
 };
 pub use line_diff::{DiffOptions, Hunk, InnerChange, LineDiff, LineRange, diff_lines};
 pub use line_endings::{LineEndingChange, LineEndingStyle, line_ending_change};
