@@ -5,6 +5,10 @@ on:
     - cron: "0 3 * * 1"
   workflow_dispatch:
 
+env:
+  # Backtraces keep line numbers; dropping the rest of the debug info speeds up compiling and linking.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
 jobs:
   mutants:
     strategy:
