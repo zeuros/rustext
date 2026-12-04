@@ -29,12 +29,12 @@ two-face = { version = "0.5", default-features = false, features = ["syntect-def
 imara-diff = "0.2"
 lsp-types = "0.97"
 nucleo-matcher = "0.3"
-egui = "0.37"
-eframe = "0.37"
+egui = "0.38"
+eframe = "0.38"
 rfd = "0.17"
 ignore = "0.4"
 tempfile = "3"
-egui_kittest = "0.37"
+egui_kittest = "0.38"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
