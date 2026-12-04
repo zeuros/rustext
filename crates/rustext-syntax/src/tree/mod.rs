@@ -341,8 +341,9 @@ mod tests {
         TreeHighlighter::new(registry.grammar("Rust").unwrap(), &SyntaxTheme::dark_modern(), &registry)
     }
 
-    /// `(word, red channel of its color)` for each styled run of `line`.
+    /// `(word, red channel of its color)` for each styled run of `line`, once the text is parsed.
     fn colored_runs(highlighter: &mut TreeHighlighter, text: &Text, line: usize) -> Vec<(String, u8)> {
+        highlighter.wait_until_parsed(text);
         let content: Vec<char> = text.line_content(line).chars().collect();
         highlighter
             .style_line(text, line)
