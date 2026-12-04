@@ -189,10 +189,21 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M16 in order (P0 done; P1: a font family in `ViewConfig`). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
+**Next**: M16 P0 and P1 are done; what is left of GitCraft's list (`GITCRAFT_INTEGRATION.md` on
+`docs/gitcraft-requirements`) beyond P1, or the next milestone. Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- `DiffOptions::ignore_line_endings` (off by default, as in Git): lines whose only change is
+  CRLF ↔ LF are not changes, and `LineDiff::line_ending_change` names them once in a row above
+  the diff; `ignore_trim_whitespace` reports the `\r` it hides the same way (D51).
+- `ViewConfig::font_family`: the text, gutter, lenses and the code in completion, signature help
+  and references; rulers, guides and the minimap still count in `M` widths. `Metrics` moved to
+  `code_editor/metrics.rs`.
+- `EditorView::open_find(&state, shows_replace)` / `close_find`, the Ctrl+F code path, for a
+  host's toolbar; `DiffDocument::open_find` opens on the side focused last.
+- `EditingConfig::new_line_ending`: the text's line ending or a fixed one for new lines; pasted,
+  typed and snippet line breaks are normalized to it (pastes were not normalized before; D50).
 - `rustext_diff::parse_conflict_markers`: a file with Git's conflict markers (any
   `conflict-marker-size`, diff3 and zdiff3 base sections) read into a merge that
   `MergeDocument::with_regions` opens; checked against `git merge-file --ours/--theirs/--union`
