@@ -114,6 +114,10 @@ jobs:
 
       - name: Tests
         run: cargo nextest run --workspace
+        env:
+          CARGO_LOG: cargo::core::compiler::fingerprint=info
 
       - name: Doctests
         run: cargo test --workspace --doc
+        env:
+          CARGO_LOG: cargo::core::compiler::fingerprint=info
