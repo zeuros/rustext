@@ -127,6 +127,16 @@ impl Keymap {
         if is_pending { KeyResolution::Pending } else { KeyResolution::Unbound }
     }
 
+    /// Whether a focused editor takes this key press on its own: it is bound to an action, or
+    /// starts a sequence (Ctrl+K). A host asks before running its own shortcut for the key.
+    /// Actions the widget cannot run still reach the host, through `unhandled_actions`.
+    ///
+    /// While a sequence is pending (`EditorView::pending_chords` is not empty), the editor takes
+    /// every key, bound or not, to finish or cancel the sequence.
+    pub fn handles(&self, modifiers: Modifiers, key: Key) -> bool {
+        self.resolve(&[], modifiers, key) != KeyResolution::Unbound
+    }
+
     /// The chord a key press makes, to remember while a sequence is pending.
     pub fn chord(modifiers: Modifiers, key: Key) -> KeyChord {
         KeyChord::new(
@@ -307,6 +317,32 @@ mod tests {
             resolution,
             KeyResolution::Action(Action::Edit(Command::Move { motion: Motion::LineEnd, extend: true }))
         );
+    }
+
+    #[test]
+    fn handles_bound_chords_and_sequence_starts() {
+        let keymap = Keymap::vscode();
+
+        assert!(keymap.handles(Modifiers::COMMAND, Key::D));
+        assert!(keymap.handles(Modifiers::COMMAND, Key::K));
+    }
+
+    #[test]
+    fn does_not_handle_unbound_chords() {
+        let keymap = Keymap::vscode();
+
+        assert!(!keymap.handles(Modifiers::COMMAND | Modifiers::ALT, Key::Q));
+        assert!(!Keymap::default().handles(Modifiers::COMMAND, Key::D));
+    }
+
+    #[test]
+    fn does_not_handle_keys_only_bound_after_a_sequence_start() {
+        let keymap = Keymap::default().bind(
+            &[KeyChord::new(Modifiers::COMMAND, Key::K), KeyChord::new(Modifiers::COMMAND, Key::C)],
+            Action::FoldAll,
+        );
+
+        assert!(!keymap.handles(Modifiers::COMMAND, Key::C));
     }
 
     #[test]

@@ -147,7 +147,8 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
   - [x] Host actions on hunk headers, reported in `DiffResponse` with the hunk index and the
     line ranges they act on, so the host builds its patch without looking them up
     (`DiffEditor::hunk_actions`, `DiffResponse::hunk_action`, D44)
-  - [ ] `Keymap::handles(modifiers, key)`
+  - [x] `Keymap::handles(modifiers, key)`: whether a focused editor takes a key, asked by the host
+    before its own shortcut
   - [ ] Conflict-marker parsing (with `conflict-marker-size`) into `MergeRegion`s
   - [ ] Per-line merge picks
   - [ ] `MergeDocument::set_region_text` and a note on a conflict
@@ -170,7 +171,7 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
 
 ## Where to resume
 
-Last updated: 2026-11-29, M14–M16 planned (playground, Sublime features, GitCraft fit).
+Last updated: 2026-12-04, M14–M16 planned (playground, Sublime features, GitCraft fit).
 
 **State**: M0–M10 done, M11 and M12 mostly done, M13 done (integration guide, performance).
 `scripts/check.sh` green; ~400 tests, including seeded random tests (`random_commands.rs`
@@ -183,6 +184,9 @@ real server. Every feature is a commit on `main`.
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- `Keymap::handles(modifiers, key)`: a host asks whether the focused editor takes a key (bound,
+  or the start of a sequence) before running its own shortcut; while `pending_chords` is not
+  empty the editor takes every key.
 - Hunk headers: `DiffEditor::hunk_actions` puts the host's actions in a lens row above each
   hunk; a click comes back as `DiffResponse::hunk_action` with the hunk index and its line
   ranges (D44). `Collapsing` gained `hunk_headers`, a breaking change of rustext-diff.

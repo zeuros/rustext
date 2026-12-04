@@ -210,6 +210,23 @@ if let Some(location) = response.open_request {
 }
 ```
 
+## App shortcuts and the editor's keys
+
+Before running an app shortcut, ask whether the focused editor takes the key: a key bound in its
+`Keymap`, or the start of a sequence (Ctrl+K), is the editor's. While a sequence is pending, the
+editor takes every key.
+
+```rust
+let editor_takes_key = editor_has_focus
+    && (!view.pending_chords().is_empty() || keymap.handles(modifiers, key));
+if !editor_takes_key {
+    run_app_shortcut(modifiers, key);
+}
+```
+
+Bound actions the widget cannot run itself (the command palette, go to symbol) come back in
+`response.unhandled_actions`.
+
 ## Still to do on the gitgud side
 
 - Binary and image files: keep gitgud's checks (NUL in the first 8000 bytes, size limits)
