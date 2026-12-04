@@ -7,15 +7,18 @@ version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/zeuros/rustext"
+readme = "README.md"
+keywords = ["editor", "egui", "diff", "text-editor", "syntax-highlighting"]
+categories = ["text-editors", "gui"]
 rust-version = "1.90"
 
 [workspace.dependencies]
-rustext-core = { path = "crates/rustext-core" }
-rustext-syntax = { path = "crates/rustext-syntax" }
-rustext-diff = { path = "crates/rustext-diff" }
-rustext-egui = { path = "crates/rustext-egui" }
-rustext-lsp = { path = "crates/rustext-lsp" }
-rustext-workspace = { path = "crates/rustext-workspace" }
+rustext-core = { path = "crates/rustext-core", version = "0.1.0" }
+rustext-syntax = { path = "crates/rustext-syntax", version = "0.1.0" }
+rustext-diff = { path = "crates/rustext-diff", version = "0.1.0" }
+rustext-egui = { path = "crates/rustext-egui", version = "0.1.0" }
+rustext-lsp = { path = "crates/rustext-lsp", version = "0.1.0" }
+rustext-workspace = { path = "crates/rustext-workspace", version = "0.1.0" }
 ropey = { version = "1.6", default-features = false, features = ["simd"] }
 unicode-segmentation = "1.13"
 regex = "1.13"
