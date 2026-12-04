@@ -14,8 +14,8 @@ use rustext_core::services::CodeLens;
 use rustext_core::style::LineStyler;
 use rustext_core::{Command, EditingConfig, EditorState, Selection, Selections, Text};
 use rustext_diff::{
-    CollapseOptions, Collapsing, DiffColors, DiffOptions, LineDiff, LineSelection, RowKind, WrapPoints, diff_lines,
-    inline_layout, inner_change_decorations, move_code_lenses, side_by_side_layouts, side_by_side_rows,
+    CollapseOptions, Collapsing, DiffColors, DiffOptions, LineDiff, LineRange, LineSelection, RowKind, WrapPoints,
+    diff_lines, inline_layout, inner_change_decorations, move_code_lenses, side_by_side_layouts, side_by_side_rows,
 };
 
 use crate::code_editor::{CodeEditor, EditorResponse, EditorView, Foreign, MouseTarget, ViewConfig, to_rgba};
@@ -116,6 +116,21 @@ pub struct DiffResponse {
     /// `new.outcome` (or `old`'s).
     pub diff_changed: bool,
     pub mode_shown: DiffViewMode,
+    /// The hunk action (`DiffEditor::hunk_actions`) clicked this frame.
+    pub hunk_action: Option<HunkAction>,
+}
+
+/// A click on an action of a hunk's header (D44), with what the host needs to act on the hunk:
+/// `LineSelection::hunk(document.diff(), hunk_index)` picks its lines for `build_patch`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HunkAction {
+    /// Index of the action in the labels given to `DiffEditor::hunk_actions`.
+    pub action_index: usize,
+    /// Index of the hunk in `document.diff().hunks`.
+    pub hunk_index: usize,
+    /// The hunk's lines of each side, 0-based; empty on the side it adds to or removes from.
+    pub old: LineRange,
+    pub new: LineRange,
 }
 
 pub struct DiffEditor<'a> {
@@ -126,6 +141,7 @@ pub struct DiffEditor<'a> {
     keymap: &'a Keymap,
     old_styler: Option<&'a mut dyn LineStyler>,
     new_styler: Option<&'a mut dyn LineStyler>,
+    hunk_actions: &'a [&'a str],
 }
 
 impl<'a> DiffEditor<'a> {
@@ -136,7 +152,38 @@ impl<'a> DiffEditor<'a> {
         theme: &'a EditorTheme,
         keymap: &'a Keymap,
     ) -> Self {
-        Self { document, config, view_config, theme, keymap, old_styler: None, new_styler: None }
+        Self { document, config, view_config, theme, keymap, old_styler: None, new_styler: None, hunk_actions: &[] }
+    }
+
+    /// Labels of actions shown in a header row above each hunk ("Stage hunk", "Discard"); a
+    /// click comes back as `DiffResponse::hunk_action` (D44). No header without actions.
+    pub fn hunk_actions(mut self, labels: &'a [&'a str]) -> Self {
+        self.hunk_actions = labels;
+        self
+    }
+
+    /// The new side's lenses: each hunk's actions (hunk by hunk), then the moved blocks'.
+    fn new_side_lenses(&self) -> Vec<CodeLens> {
+        let document = &*self.document;
+        let display = document.display.as_ref().expect("display built before showing");
+        let header_lenses = document
+            .diff
+            .hunks
+            .iter()
+            .flat_map(|hunk| self.hunk_actions.iter().map(move |&label| CodeLens::new(hunk.new.start, label)));
+        header_lenses.chain(display.new_move_lenses.iter().cloned()).collect()
+    }
+
+    /// The hunk action of the new side's lens `index`, or the index of a moved block's lens.
+    fn hunk_action_of_lens(&self, index: usize) -> Result<HunkAction, usize> {
+        let actions_per_hunk = self.hunk_actions.len();
+        let header_lens_count = self.document.diff.hunks.len() * actions_per_hunk;
+        if index >= header_lens_count {
+            return Err(index - header_lens_count);
+        }
+        let hunk_index = index / actions_per_hunk;
+        let hunk = &self.document.diff.hunks[hunk_index];
+        Ok(HunkAction { action_index: index % actions_per_hunk, hunk_index, old: hunk.old, new: hunk.new })
     }
 
     pub fn stylers(mut self, old_styler: &'a mut dyn LineStyler, new_styler: &'a mut dyn LineStyler) -> Self {
@@ -159,7 +206,7 @@ impl<'a> DiffEditor<'a> {
         let colors = self.colors();
         let document = &mut *self.document;
         let wrap_generations = (document.old_view.wraps.generation(), document.new_view.wraps.generation());
-        let collapsing = document.collapsing(self.config.collapse_unchanged);
+        let collapsing = document.collapsing(self.config.collapse_unchanged, !self.hunk_actions.is_empty());
         let key = (mode, collapsing, colors, wrap_generations);
         if document.display.as_ref().is_some_and(|display| display.key == key) {
             return;
@@ -203,7 +250,7 @@ impl<'a> DiffEditor<'a> {
         // it next frame.
         let document = &*self.document;
         let wrap_generations = (document.old_view.wraps.generation(), document.new_view.wraps.generation());
-        let collapsing = document.collapsing(self.config.collapse_unchanged);
+        let collapsing = document.collapsing(self.config.collapse_unchanged, !self.hunk_actions.is_empty());
         if document
             .display
             .as_ref()
@@ -230,6 +277,7 @@ impl<'a> DiffEditor<'a> {
         }
         let old_rect = Rect::from_min_max(rect.left_top(), pos2(split_x - 1.0, rect.bottom()));
         let new_rect = Rect::from_min_max(pos2(split_x + 1.0, rect.top()), rect.right_bottom());
+        let new_lenses = self.new_side_lenses();
         let document = &mut *self.document;
         let display = document.display.as_ref().expect("display built before showing");
 
@@ -277,7 +325,7 @@ impl<'a> DiffEditor<'a> {
                 .fold_under_given_layout()
                 .display_layout(&display.new_layout)
                 .decorations(&display.new_decorations)
-                .code_lenses(&display.new_move_lenses)
+                .code_lenses(&new_lenses)
                 .markers(true);
                 if let Some(styler) = self.new_styler.as_deref_mut() {
                     editor = editor.styler(styler);
@@ -295,6 +343,7 @@ impl<'a> DiffEditor<'a> {
     }
 
     fn show_inline(&mut self, ui: &mut Ui, rect: Rect) -> DiffResponse {
+        let new_lenses = self.new_side_lenses();
         let document = &mut *self.document;
         let display = document.display.as_ref().expect("display built before showing");
         let selected_removed: Vec<Decoration> = document
@@ -333,7 +382,7 @@ impl<'a> DiffEditor<'a> {
                 .fold_under_given_layout()
                 .display_layout(&display.inline_layout)
                 .decorations(&display.new_decorations)
-                .code_lenses(&display.new_move_lenses)
+                .code_lenses(&new_lenses)
                 .foreign(foreign)
                 .markers(true);
                 if let Some(styler) = self.new_styler.as_deref_mut() {
@@ -352,6 +401,8 @@ impl<'a> DiffEditor<'a> {
         mode: DiffViewMode,
         ui: &Ui,
     ) -> DiffResponse {
+        let new_lens = new.clicked_code_lens.map(|index| self.hunk_action_of_lens(index));
+        let hunk_action = new_lens.and_then(Result::ok);
         let document = &mut *self.document;
         let shift = ui.input(|input| input.modifiers.shift);
         if old
@@ -379,7 +430,7 @@ impl<'a> DiffEditor<'a> {
         if let Some(index) = old.as_ref().and_then(|old| old.clicked_code_lens) {
             document.go_to_move(index, DiffSide::New);
         }
-        if let Some(index) = new.clicked_code_lens.filter(|_| mode == DiffViewMode::SideBySide) {
+        if let Some(Err(index)) = new_lens.filter(|_| mode == DiffViewMode::SideBySide) {
             document.go_to_move(index, DiffSide::Old);
         }
 
@@ -400,7 +451,7 @@ impl<'a> DiffEditor<'a> {
             ui.ctx().request_repaint();
         }
         let diff_changed = text_changed && !document.is_diff_from_host();
-        DiffResponse { old, new, diff_changed, mode_shown: mode }
+        DiffResponse { old, new, diff_changed, mode_shown: mode, hunk_action }
     }
 }
 

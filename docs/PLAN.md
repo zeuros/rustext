@@ -144,8 +144,9 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
   - [x] `DiffDocument::with_diff` / `set_diff`: a diff supplied by the host (D40)
   - [x] `rustext_diff::unified`: Git's unified hunks to a `LineDiff` (`unified_diff`, D41)
   - [x] Picked lines in Git's hunk numbering (hunk index, line indices in its body; `git_hunk_picks`, D42)
-  - [ ] Host actions on hunk headers, reported in `DiffResponse` with the hunk index and the
+  - [x] Host actions on hunk headers, reported in `DiffResponse` with the hunk index and the
     line ranges they act on, so the host builds its patch without looking them up
+    (`DiffEditor::hunk_actions`, `DiffResponse::hunk_action`, D44)
   - [ ] `Keymap::handles(modifiers, key)`
   - [ ] Conflict-marker parsing (with `conflict-marker-size`) into `MergeRegion`s
   - [ ] Per-line merge picks
@@ -178,10 +179,13 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M16 in order (P0: host actions on hunk headers, reported in `DiffResponse`). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
+**Next**: M16 in order (P0: `Keymap::handles(modifiers, key)`). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- Hunk headers: `DiffEditor::hunk_actions` puts the host's actions in a lens row above each
+  hunk; a click comes back as `DiffResponse::hunk_action` with the hunk index and its line
+  ranges (D44). `Collapsing` gained `hunk_headers`, a breaking change of rustext-diff.
 - Unicode highlight no longer boxes the joiners, variation selectors and tags of emoji
   sequences (reported by GitCraft); each is checked against its neighbours, so they stay boxed
   inside words and after letters (D43).

@@ -668,6 +668,25 @@ different identifiers that look the same), a selector after a letter, or tags af
 (text hidden from the reader but read by tools, "ASCII smuggling"), which a whole-run rule
 would miss once the run starts with an emoji.
 
+## D44. Hunk headers carry the host's actions
+
+The host names its hunk actions (`DiffEditor::hunk_actions(&["Stage hunk", "Discard"])`) and
+each hunk gets a header row with them, above its first row, on the new side (padding beside it
+on the old side). A click comes back as `DiffResponse::hunk_action`: the action's index, the
+hunk's index, and its old and new `LineRange`s, so the host builds its patch
+(`LineSelection::hunk`, `build_patch`) without looking the hunk up. Monaco has no hunk headers:
+gitgud added its actions to the context menu, a step away from the hunk they act on.
+
+- A header is a code lens row (D25) on the hunk's first new line, the line after it for a
+  deletion, so it is painted, hovered and clicked like the other lenses, and a moved block
+  starting the hunk shares its row (D30). Without actions there is no header row.
+- The header has no `@@ -12,3 +12,4 @@` text: the gutter already numbers the lines, and the
+  hunks are rustext's change blocks, which a Git hunk with context lines can hold several of.
+  Acting on the block under the header is the finer unit; `git_hunk_picks` (D42) numbers its
+  lines in Git's hunks when the host needs them.
+- `Collapsing::hunk_headers` asks the layouts for the header rows: they are part of what the
+  rows were built from, as the folds are.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

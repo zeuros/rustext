@@ -55,7 +55,14 @@ fn integration_guide_snippets_work() {
                 let response =
                     DiffEditor::new(&mut gitgud.diff, &hunk, &gitgud.view_config, &gitgud.theme, &gitgud.keymap)
                         .stylers(&mut gitgud.old_highlighter, &mut gitgud.new_highlighter)
+                        .hunk_actions(&["Stage hunk", "Discard"])
                         .show(ui);
+                if let Some(action) = response.hunk_action {
+                    let selection = LineSelection::hunk(gitgud.diff.diff(), action.hunk_index);
+                    let direction =
+                        if action.action_index == 0 { PatchDirection::Stage } else { PatchDirection::Revert };
+                    assert!(!selection.new_lines.is_empty() || action.new.is_empty(), "{direction:?}");
+                }
                 response.new.response.context_menu(|ui| {
                     if ui.button("Stage selected lines").clicked() {
                         ui.close();

@@ -72,6 +72,22 @@ One rule covers every hunk shape (DECISIONS D18), including staging a deletion s
 the new side, which gitgud's builder skips. `crates/rustext-diff/tests/git_apply.rs` applies
 every selection of nine text pairs with the real git.
 
+### Actions on each hunk
+
+A header row above each hunk holds the host's actions; the click names the hunk (D44).
+
+```rust
+let response = DiffEditor::new(&mut document, &split, &view_config, &theme, &keymap)
+    .hunk_actions(&["Stage hunk", "Discard"])
+    .show(ui);
+if let Some(action) = response.hunk_action {
+    let selection = LineSelection::hunk(document.diff(), action.hunk_index);
+    let direction = if action.action_index == 0 { PatchDirection::Stage } else { PatchDirection::Revert };
+    // build_patch(document.diff(), …, &selection, direction, &file_path); `action.old` and
+    // `action.new` are its 0-based line ranges.
+}
+```
+
 ## Context menu on the diff
 
 gitgud: `MonacoDiffRightClickActionsService` adds actions to Monaco's context menu.

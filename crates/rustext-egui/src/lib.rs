@@ -10,7 +10,7 @@ pub mod workspace;
 pub use code_editor::{
     CodeEditor, EditorGeometry, EditorResponse, EditorView, Foreign, MouseTarget, Severity, ViewConfig, diagnostic,
 };
-pub use diff_editor::{DiffDocument, DiffEditor, DiffResponse, DiffSide, DiffViewConfig, DiffViewMode};
+pub use diff_editor::{DiffDocument, DiffEditor, DiffResponse, DiffSide, DiffViewConfig, DiffViewMode, HunkAction};
 pub use keymap::{Action, Keymap};
 pub use merge_editor::{MergeDocument, MergeEditor, MergeResponse};
 pub use theme::EditorTheme;

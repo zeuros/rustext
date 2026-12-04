@@ -24,14 +24,17 @@ pub struct DiffColors {
 }
 
 /// How unchanged regions are shown: all of them, or collapsed except the ones the user opened
-/// (identified by the old line they start at, stable while the new side is edited); and the
-/// blocks folded on each side (D31).
+/// (identified by the old line they start at, stable while the new side is edited); the
+/// blocks folded on each side (D31); and whether each hunk has a header row for its actions.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Collapsing {
     pub options: Option<CollapseOptions>,
     pub expanded_old_lines: Vec<usize>,
     pub old_folds: Vec<FoldRange>,
     pub new_folds: Vec<FoldRange>,
+    /// A code lens row above each hunk, on the new side, for lenses on `hunk.new.start` (the
+    /// host's hunk actions, D44). The old side gets padding beside it.
+    pub hunk_headers: bool,
 }
 
 /// Where each side's lines wrap (`points[line]`: the start columns of its continuation rows,
@@ -73,6 +76,15 @@ struct DiffRow {
     old_line: Option<usize>,
     new_line: Option<usize>,
     kind: RowKind,
+    hunk_index: Option<usize>,
+}
+
+/// The header row above `row` when it is the first row of a hunk: a code lens row for the
+/// hunk's first new line (the line after it, for a deletion).
+fn hunk_header_row(diff: &LineDiff, rows: &[DiffRow], row: usize, hunk_headers: bool) -> Option<DisplayRow> {
+    let hunk_index = rows[row].hunk_index.filter(|_| hunk_headers)?;
+    let is_first_row = row == 0 || rows[row - 1].hunk_index != Some(hunk_index);
+    is_first_row.then(|| DisplayRow::new(RowContent::CodeLens(diff.hunks[hunk_index].new.start)))
 }
 
 /// Which rows the folds hide: on the side of a fold, the rows after its header's up to the
@@ -206,7 +218,12 @@ pub fn side_by_side_layouts(
 ) -> (DisplayLayout, DisplayLayout) {
     let rows: Vec<DiffRow> = side_by_side_rows(diff)
         .into_iter()
-        .map(|row| DiffRow { old_line: row.old_line, new_line: row.new_line, kind: row.kind })
+        .map(|row| DiffRow {
+            old_line: row.old_line,
+            new_line: row.new_line,
+            kind: row.kind,
+            hunk_index: row.hunk_index,
+        })
         .collect();
     let (old_moved, new_moved) = (MovedLines::of(diff, true), MovedLines::of(diff, false));
     let is_folded = rows_hidden_by_folds(
@@ -218,8 +235,11 @@ pub fn side_by_side_layouts(
     for segment in segments_of(&rows, collapsing) {
         match segment {
             Segment::Shown { start_row, end_row } => {
-                for row in (start_row..end_row).filter(|&row| !is_folded[row]).map(|row| &rows[row]) {
-                    let (old_lens, new_lens) = (old_moved.lens_row(row.old_line), new_moved.lens_row(row.new_line));
+                for (index, row) in (start_row..end_row).filter(|&row| !is_folded[row]).map(|row| (row, &rows[row])) {
+                    // A header and a moved block starting on its first line share the row.
+                    let header = hunk_header_row(diff, &rows, index, collapsing.hunk_headers);
+                    let (old_lens, new_lens) =
+                        (old_moved.lens_row(row.old_line), header.or_else(|| new_moved.lens_row(row.new_line)));
                     if old_lens.is_some() || new_lens.is_some() {
                         old_rows.push(old_lens.unwrap_or(DisplayRow::new(RowContent::Padding)));
                         new_rows.push(new_lens.unwrap_or(DisplayRow::new(RowContent::Padding)));
@@ -261,7 +281,12 @@ pub fn inline_layout(
 ) -> DisplayLayout {
     let rows: Vec<DiffRow> = inline_rows(diff)
         .into_iter()
-        .map(|row| DiffRow { old_line: row.old_line, new_line: row.new_line, kind: row.kind })
+        .map(|row| DiffRow {
+            old_line: row.old_line,
+            new_line: row.new_line,
+            kind: row.kind,
+            hunk_index: row.hunk_index,
+        })
         .collect();
     let (old_moved, new_moved) = (MovedLines::of(diff, true), MovedLines::of(diff, false));
     let is_folded = rows_hidden_by_folds(&rows, [(&[], true), (collapsing.new_folds.as_slice(), false)]);
@@ -269,13 +294,19 @@ pub fn inline_layout(
     for segment in segments_of(&rows, collapsing) {
         match segment {
             Segment::Shown { start_row, end_row } => {
-                for row in (start_row..end_row).filter(|&row| !is_folded[row]).map(|row| &rows[row]) {
+                let mut header_line = None;
+                for (index, row) in (start_row..end_row).filter(|&row| !is_folded[row]).map(|row| (row, &rows[row])) {
+                    if let Some(header) = hunk_header_row(diff, &rows, index, collapsing.hunk_headers) {
+                        header_line = rows[index].hunk_index.map(|hunk| diff.hunks[hunk].new.start);
+                        display_rows.push(header);
+                    }
                     match (row.kind, row.old_line, row.new_line) {
                         (RowKind::Removed, Some(old_line), _) => {
                             display_rows.push(removed_foreign_row(old_line, &old_moved, colors));
                         }
                         (_, _, new_line) => {
-                            display_rows.extend(new_moved.lens_row(new_line));
+                            // A moved block starting on the hunk's first line shares its header.
+                            display_rows.extend(new_moved.lens_row(new_line).filter(|_| new_line != header_line));
                             let points = WrapPoints::of(new_wrap_points, new_line);
                             let first = side_row(new_line, row.kind, false, &new_moved, colors);
                             push_line_rows(&mut display_rows, first, new_line, points, 1 + points.len());
@@ -429,6 +460,56 @@ mod tests {
 
         assert_eq!(contents(&old_layout)[..2], [RowContent::Line(0), RowContent::Line(2)]);
         assert_eq!(contents(&inline)[..2], [RowContent::Line(0), RowContent::Line(1)]);
+    }
+
+    fn with_headers() -> Collapsing {
+        Collapsing { hunk_headers: true, ..Collapsing::default() }
+    }
+
+    #[test]
+    fn a_hunk_header_row_is_above_each_hunk_on_the_new_side() {
+        let (old, new) = (Text::new("a\nb\nc\nd\n"), Text::new("a\nB\nc\nD\nE\n"));
+        let diff = diff_lines(&old, &new, &DiffOptions::default());
+
+        let (old_layout, new_layout) =
+            side_by_side_layouts(&diff, &old, &new, &with_headers(), &COLORS, &WrapPoints::NONE);
+
+        use RowContent::{CodeLens, Line, Padding};
+        let new_rows = [Line(0), CodeLens(1), Line(1), Line(2), CodeLens(3), Line(3), Line(4), Line(5)];
+        assert_eq!(contents(&new_layout), new_rows);
+        let old_rows = [Line(0), Padding, Line(1), Line(2), Padding, Line(3), Padding, Line(4)];
+        assert_eq!(contents(&old_layout), old_rows);
+    }
+
+    #[test]
+    fn a_deletion_header_is_a_lens_row_for_the_line_after_it() {
+        let (old, new) = (Text::new("a\nb\nc\n"), Text::new("a\nc\n"));
+        let diff = diff_lines(&old, &new, &DiffOptions::default());
+
+        let (_, new_layout) = side_by_side_layouts(&diff, &old, &new, &with_headers(), &COLORS, &WrapPoints::NONE);
+        let inline = inline_layout(&diff, &new, &with_headers(), &COLORS, &[]);
+
+        use RowContent::{CodeLens, Foreign, Line, Padding};
+        assert_eq!(contents(&new_layout)[..4], [Line(0), CodeLens(1), Padding, Line(1)]);
+        assert_eq!(contents(&inline)[..4], [Line(0), CodeLens(1), Foreign(1), Line(1)]);
+    }
+
+    #[test]
+    fn a_moved_block_starting_a_hunk_shares_its_header_row() {
+        let main = "fn main() {\n    println!(\"hello\");\n}\n";
+        let helper = "fn helper() -> u32 {\n    let answer = 42;\n    answer\n}\n";
+        let (old, new) = (Text::new(&format!("{main}{helper}")), Text::new(&format!("{helper}{main}")));
+        let diff = diff_lines(&old, &new, &DiffOptions { detect_moves: true, ..DiffOptions::default() });
+        let moved_start = diff.moves[0].new.start;
+        assert!(diff.hunks.iter().any(|hunk| hunk.new.start == moved_start), "{diff:?}");
+
+        let (_, new_layout) = side_by_side_layouts(&diff, &old, &new, &with_headers(), &COLORS, &WrapPoints::NONE);
+        let inline = inline_layout(&diff, &new, &with_headers(), &COLORS, &[]);
+
+        for layout in [&new_layout, &inline] {
+            let lens_rows = contents(layout).iter().filter(|row| **row == RowContent::CodeLens(moved_start)).count();
+            assert_eq!(lens_rows, 1);
+        }
     }
 
     /// `main` moved below `helper`: old lines 0..3 are new lines 5..8.

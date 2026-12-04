@@ -158,12 +158,13 @@ impl DiffDocument {
     }
 
     /// How the rows are collapsed and folded now.
-    pub(super) fn collapsing(&self, options: Option<CollapseOptions>) -> Collapsing {
+    pub(super) fn collapsing(&self, options: Option<CollapseOptions>, hunk_headers: bool) -> Collapsing {
         Collapsing {
             options,
             expanded_old_lines: self.expanded_old_lines.clone(),
             old_folds: self.old_view.folds.folded_ranges(),
             new_folds: self.new_view.folds.folded_ranges(),
+            hunk_headers,
         }
     }
 
