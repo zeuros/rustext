@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/zeuros/rustext/compare/v0.1.2...v0.2.0) - 2026-12-04
+
+### Added
+
+- *(diff)* parse_conflict_markers reads a file with Git's conflict markers into a merge
+- *(egui)* MergeDocument::set_region_text and a note on a region
+- *(egui)* MergeDocument::revision changes with the result or a chosen resolution
+- *(egui)* [**breaking**] copy as coloured HTML
+- *(egui)* per-line merge picks
+- *(egui)* Keymap::handles tells a host whether the focused editor takes a key
+- *(egui)* [**breaking**] hunk headers carry the host's actions
+- *(diff)* git_hunk_picks numbers picked lines in Git's hunks
+- *(egui)* DiffDocument::with_diff and set_diff show the host's diff
+- *(syntax)* tree-sitter grammars behind cargo features, picked by the host
+- *(diff)* unified_diff reads Git's unified diff of a file as a LineDiff
+
+### Fixed
+
+- *(core)* emoji sequences are not invisible characters
+
+### Other
+
+- *(egui)* the integration guide's conflict-marker snippet compiles and runs
+
 ## [0.1.2](https://github.com/zeuros/rustext/compare/v0.1.1...v0.1.2) - 2026-12-04
 
 ### Added
