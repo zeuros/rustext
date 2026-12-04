@@ -22,7 +22,7 @@ rustext-workspace.workspace = true
 egui.workspace = true
 
 [dev-dependencies]
-rustext-syntax.workspace = true
+rustext-syntax = { workspace = true, features = ["all"] }
 egui_kittest.workspace = true
 tempfile.workspace = true
 egui = { workspace = true, features = ["default_fonts"] }

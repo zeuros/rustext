@@ -332,6 +332,7 @@ impl LineStyler for TreeHighlighter {
 }
 
 #[cfg(test)]
+#[cfg(feature = "all")] // Every test parses with a bundled grammar.
 mod tests {
     use super::*;
     use crate::language::LanguageRegistry;

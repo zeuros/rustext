@@ -19,6 +19,7 @@ rustext-core.workspace = true
 rustext-syntax.workspace = true
 
 [dev-dependencies]
+rustext-syntax = { workspace = true, features = ["all"] }
 tempfile.workspace = true
 
 [lints]

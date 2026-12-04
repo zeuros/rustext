@@ -11,7 +11,7 @@ publish = false
 [dependencies]
 rustext-core.workspace = true
 rustext-egui.workspace = true
-rustext-syntax.workspace = true
+rustext-syntax = { workspace = true, features = ["all"] }
 rustext-diff.workspace = true
 rustext-lsp.workspace = true
 rustext-workspace.workspace = true

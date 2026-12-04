@@ -119,11 +119,10 @@ impl LineStyler for SyntaxHighlighter {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use super::*;
 
     #[test]
+    #[cfg(feature = "all")]
     fn languages_with_a_bundled_grammar_use_tree_sitter() {
         let registry = LanguageRegistry::new();
         let highlighter = |file_name: &str| {
@@ -137,9 +136,22 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "all")]
     fn grammars_are_compiled_once_per_registry() {
         let registry = LanguageRegistry::new();
 
-        assert!(Arc::ptr_eq(&registry.grammar("Rust").unwrap(), &registry.clone().grammar("Rust").unwrap()));
+        assert!(std::sync::Arc::ptr_eq(&registry.grammar("Rust").unwrap(), &registry.clone().grammar("Rust").unwrap()));
+    }
+
+    #[test]
+    #[cfg(not(feature = "rust"))]
+    fn without_its_grammar_feature_a_language_is_highlighted_by_syntect() {
+        let registry = LanguageRegistry::new();
+        let rust = registry.detect("main.rs", "");
+
+        let highlighter = SyntaxHighlighter::new(&registry, rust, SyntaxTheme::dark_modern());
+
+        assert!(!highlighter.uses_tree_sitter());
+        assert!(registry.grammar("Rust").is_none());
     }
 }

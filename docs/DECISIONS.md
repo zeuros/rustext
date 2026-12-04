@@ -273,7 +273,7 @@ string) from one line to the next.
 `SyntaxHighlighter` stays the one type applications use; it parses with tree-sitter when the
 language has a bundled grammar (18 crates: Rust, Python, JS, TS/TSX, JSON, Go, C, C++, Bash,
 HTML, CSS, TOML, YAML, Java, C#, Ruby, Lua) and falls back to syntect (D13) for the ~200
-others, so diffs of any file stay highlighted.
+others, so diffs of any file stay highlighted. Each grammar is a cargo feature (D39).
 
 - Highlighting runs the grammar crate's `highlights.scm` over the lines being painted, in
   blocks of 32 lines (one query per block, not per line). A smaller node wins over the node
@@ -577,6 +577,28 @@ asks for no egui feature. The host picks them: GitCraft loads its own fonts (`fo
 - `scripts/egui_features.sh` (in `check.sh` and CI) fails when a normal dependency of
   rustext-egui enables any egui feature, `default` included. egui 0.37's `default` is empty
   today; the check keeps it so if a later egui or fork fills it.
+
+## D39. Tree-sitter grammars are cargo features of rustext-syntax, picked by the host
+
+Each bundled grammar is one compiled C library: GitCraft builds for three platforms with
+`lto = "fat"`, and all 17 would slow its CI and grow its binary. So rustext-syntax has one feature
+per grammar (`rust`, `python`, `javascript`, `typescript` (with TSX), `json`, `go`, `c`, `cpp`,
+`bash`, `html`, `css`, `toml`, `yaml`, `java`, `c-sharp`, `ruby`, `lua`) plus `all`, its default.
+
+- A language without its grammar feature is highlighted by its TextMate grammar (D13), as before
+  D22, and has no tree-sitter folds, smart select or tags. `TREE_SITTER_LANGUAGES` lists only the
+  enabled grammars.
+- `cpp` also turns on `c`, and `typescript` turns on `javascript`: their highlight queries extend
+  those grammars' queries.
+- The tree-sitter runtime itself (one small C library) is always built: the tree code is not
+  behind a feature, which keeps one code path.
+- The other rustext crates depend on rustext-syntax with `default-features = false` (in
+  `[workspace.dependencies]`), so the host's own rustext-syntax dependency decides: plain
+  `rustext-syntax = "0.1"` gets every grammar, GitCraft lists the ones it wants after
+  `default-features = false`. Their tests, and the playground, ask for `all`.
+- The tests that parse need `all`. `scripts/grammar_features.sh` (in `check.sh` and CI) builds
+  rustext-syntax without any grammar and runs its tests there, and fails when rustext-egui or
+  rustext-workspace turns on a rustext-syntax feature.
 
 ## Inspiration (read their code, don't copy it)
 
