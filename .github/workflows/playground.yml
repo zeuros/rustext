@@ -1,8 +1,8 @@
 name: Playground
 
+# Binaries for releases only: CI already tests every push to main. "Run workflow" builds any branch.
 on:
   push:
-    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
