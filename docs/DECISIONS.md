@@ -559,6 +559,18 @@ fork's API behind the `storytold-egui` feature, which GitCraft enables.
 - The custom editor reports through the fork's `ImeContextTracker`, one per editor in egui's
   memory, with the cursor's line as surrounding text and the conservative `ImeChangeCause::Other`.
 
+## D38. rustext-egui turns on no egui feature
+
+The workspace depends on `egui = { version = "0.37", default-features = false }`, and rustext-egui
+asks for no egui feature. The host picks them: GitCraft loads its own fonts (`fonts.rs`,
+`monochrome_emoji_fonts`), and the playground gets `default_fonts` through eframe's defaults.
+
+- Only rustext-egui's tests turn on `default_fonts`, as a dev-dependency, which never reaches a
+  dependent.
+- `scripts/egui_features.sh` (in `check.sh` and CI) fails when a normal dependency of
+  rustext-egui enables any egui feature, `default` included. egui 0.37's `default` is empty
+  today; the check keeps it so if a later egui or fork fills it.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

@@ -34,6 +34,9 @@ jobs:
       - name: File sizes
         run: scripts/file_size.sh
 
+      - name: No egui feature enabled by rustext-egui
+        run: scripts/egui_features.sh
+
   # GitCraft builds rustext-egui against storytold's egui fork, with the storytold-egui feature.
   egui-fork:
     runs-on: ubuntu-latest

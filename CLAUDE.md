@@ -11,7 +11,7 @@ Start here, in this order:
 
 ## Commands
 
-- `scripts/check.sh`: what CI runs (fmt check, clippy `-D warnings`, `cargo shear`, file sizes, nextest and doctests), stopping at the first failure. Needs `cargo install cargo-nextest cargo-shear`. Run it before every commit; `cargo fmt --all` fixes formatting.
+- `scripts/check.sh`: what CI runs (fmt check, clippy `-D warnings`, `cargo shear`, file sizes, no egui feature from rustext-egui, nextest and doctests), stopping at the first failure. Needs `cargo install cargo-nextest cargo-shear`. Run it before every commit; `cargo fmt --all` fixes formatting.
   Commit in a separate command after it printed success: chaining `check.sh; …; git commit` in one
   shell line commits broken code when the check fails.
 - `scripts/file_size.sh`: source files hold at most 500 lines before their test module. Files in
