@@ -551,6 +551,9 @@ from stock egui so that no code compiles against both (its `IMEOutput` gained an
 generation and surrounding text, with no constructor stock egui has), rustext-egui uses the
 fork's API behind the `storytold-egui` feature, which GitCraft enables.
 
+- release-plz runs no semver check on rustext-egui: `cargo-semver-checks` builds every feature,
+  and this one cannot build without the fork. The other crates are still checked; a breaking
+  change in rustext-egui must be marked by hand (`feat!` or a `BREAKING CHANGE:` footer).
 - The published crates keep stock egui: crates.io and docs.rs build without the feature, and a
   `[patch]` never reaches a dependent anyway.
 - `scripts/check_egui_fork.sh` (CI's `egui-fork` job) builds and tests rustext-egui with the

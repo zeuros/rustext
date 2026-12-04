@@ -32,6 +32,9 @@ version_group = "rustext"
 [[package]]
 name = "rustext-egui"
 version_group = "rustext"
+# cargo-semver-checks builds every feature, and `storytold-egui` only builds against GitCraft's
+# egui fork (D37).
+semver_check = false
 changelog_update = true
 changelog_path = "CHANGELOG.md"
 changelog_include = ["rustext-core", "rustext-syntax", "rustext-diff", "rustext-lsp", "rustext-workspace"]
