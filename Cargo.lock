@@ -3062,7 +3062,7 @@ dependencies = [
 
 [[package]]
 name = "rustext-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "nucleo-matcher",
  "regex",
@@ -3073,7 +3073,7 @@ dependencies = [
 
 [[package]]
 name = "rustext-demo"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eframe",
  "egui",
@@ -3089,7 +3089,7 @@ dependencies = [
 
 [[package]]
 name = "rustext-diff"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "imara-diff",
  "rustext-core",
@@ -3097,7 +3097,7 @@ dependencies = [
 
 [[package]]
 name = "rustext-egui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -3110,7 +3110,7 @@ dependencies = [
 
 [[package]]
 name = "rustext-lsp"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "lsp-types",
  "rustext-core",
@@ -3119,7 +3119,7 @@ dependencies = [
 
 [[package]]
 name = "rustext-syntax"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rustext-core",
  "syntect",
@@ -3147,7 +3147,7 @@ dependencies = [
 
 [[package]]
 name = "rustext-workspace"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ignore",
  "nucleo-matcher",
