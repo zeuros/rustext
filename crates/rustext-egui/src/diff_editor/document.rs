@@ -3,9 +3,25 @@
 use super::*;
 
 impl DiffDocument {
+    /// A document whose diff rustext computes, again after each edit (with the config's
+    /// `diff_options`).
     pub fn new(old: &str, new: &str) -> Self {
+        let mut document = Self::without_diff(old, new);
+        document.refresh_diff(&DiffOptions::default());
+        document
+    }
+
+    /// A document showing the host's diff (Git's hunks, say) instead of computing one: see
+    /// [`DiffDocument::set_diff`].
+    pub fn with_diff(old: &str, new: &str, diff: LineDiff) -> Self {
+        let mut document = Self::without_diff(old, new);
+        document.set_diff(diff);
+        document
+    }
+
+    fn without_diff(old: &str, new: &str) -> Self {
         let read_only = EditingConfig { read_only: true, ..EditingConfig::default() };
-        let mut document = Self {
+        Self {
             old: EditorState::new(old).with_config(read_only),
             new: EditorState::new(new),
             old_view: EditorView::default(),
@@ -20,18 +36,37 @@ impl DiffDocument {
             last_clicked_removed_line: None,
             dragged_split_ratio: None,
             shows_accessible_viewer: false,
-        };
-        document.refresh_diff(&DiffOptions::default());
-        document
+            is_diff_from_host: false,
+        }
     }
 
-    /// Replaces both texts (a new file to show, or the files changed on disk).
+    /// Replaces both texts (a new file to show, or the files changed on disk). rustext computes
+    /// their diff, even when the host supplied the last one: call [`DiffDocument::set_diff`]
+    /// after it to show the host's.
     pub fn set_texts(&mut self, old: Text, new: Text) {
         self.old.set_text(old);
         self.new.set_text(new);
         self.expanded_old_lines.clear();
         self.selected_removed_lines.clear();
         self.is_diff_stale = true;
+        self.is_diff_from_host = false;
+    }
+
+    /// Shows the host's diff of the current texts, whose line ranges must fit them. rustext stops
+    /// computing the diff, also after edits, until the next `set_diff` or `set_texts`: the host
+    /// diffs the edited text again (see `DiffResponse::diff_changed`).
+    pub fn set_diff(&mut self, diff: LineDiff) {
+        self.diff = diff;
+        self.expanded_old_lines.clear();
+        self.selected_removed_lines.clear();
+        self.is_diff_stale = false;
+        self.is_diff_from_host = true;
+        self.display = None;
+    }
+
+    /// The diff shown is the host's ([`DiffDocument::set_diff`]), not one rustext computed.
+    pub fn is_diff_from_host(&self) -> bool {
+        self.is_diff_from_host
     }
 
     pub fn diff(&self) -> &LineDiff {
@@ -43,7 +78,7 @@ impl DiffDocument {
     }
 
     pub(super) fn refresh_diff(&mut self, options: &DiffOptions) {
-        if !self.is_diff_stale && self.diff_options == *options {
+        if self.is_diff_from_host || (!self.is_diff_stale && self.diff_options == *options) {
             return;
         }
         self.diff = diff_lines(self.old.text(), self.new.text(), options);
