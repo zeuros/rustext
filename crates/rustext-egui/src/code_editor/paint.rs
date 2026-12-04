@@ -10,6 +10,8 @@ use super::layout::{LineLayout, to_color};
 use super::{CodeEditor, CurrentLineHighlight, CursorStyle, Drag, LineNumbers, Metrics};
 use crate::theme::EditorTheme;
 
+mod ime;
+
 /// What the gutter needs to know about the cursors and folds.
 struct GutterContext {
     cursor_lines: Vec<usize>,
@@ -211,7 +213,7 @@ impl CodeEditor<'_> {
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
             }
             if let Some((row, layout)) = row_of_position(primary_head) {
-                self.paint_ime(ui, &text_painter, metrics, row, layout, primary_head, &theme);
+                self.paint_ime(ui, editor_id, &text_painter, metrics, row, layout, primary_head, &theme);
             }
         }
         if self.styler.as_deref().is_some_and(|styler| styler.is_catching_up()) {
@@ -463,6 +465,7 @@ impl CodeEditor<'_> {
     fn paint_ime(
         &self,
         ui: &Ui,
+        editor_id: egui::Id,
         painter: &Painter,
         metrics: &Metrics,
         row: usize,
@@ -481,14 +484,7 @@ impl CodeEditor<'_> {
             painter.hline(preedit_rect.x_range(), preedit_rect.bottom() - 1.0, Stroke::new(1.0, theme.foreground));
         }
         let to_global = ui.ctx().layer_transform_to_global(ui.layer_id()).unwrap_or_default();
-        ui.ctx().output_mut(|output| {
-            output.ime = Some(egui::output::IMEOutput {
-                purpose: egui::IMEPurpose::Normal,
-                rect: to_global * metrics.text_rect,
-                cursor_rect: to_global * cursor_rect,
-                should_interrupt_composition: false,
-            });
-        });
+        self.send_ime_output(ui, editor_id, to_global * metrics.text_rect, to_global * cursor_rect);
     }
 
     #[expect(clippy::too_many_arguments, clippy::too_many_lines, reason = "predates the complexity lints (D28)")]

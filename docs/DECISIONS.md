@@ -544,6 +544,21 @@ opens the updates.
 - The `CARGO_REGISTRY_TOKEN` secret publishes to crates.io; `RELEASE_PLZ_TOKEN` replaces
   `GITHUB_TOKEN` so the release pull request runs CI and the tag starts `playground.yml`.
 
+## D37. GitCraft's egui fork: a cargo feature, checked in CI against GitCraft's revision
+
+GitCraft ships with storytold's egui fork, patched over egui 0.37. Where the fork's API differs
+from stock egui so that no code compiles against both (its `IMEOutput` gained an owner, a context
+generation and surrounding text, with no constructor stock egui has), rustext-egui uses the
+fork's API behind the `storytold-egui` feature, which GitCraft enables.
+
+- The published crates keep stock egui: crates.io and docs.rs build without the feature, and a
+  `[patch]` never reaches a dependent anyway.
+- `scripts/check_egui_fork.sh` (CI's `egui-fork` job) builds and tests rustext-egui with the
+  feature against the fork, patched on the command line only. Its `EGUI_FORK_REV` follows
+  GitCraft's `[patch.crates-io]`: GitCraft says when the fork moves.
+- The custom editor reports through the fork's `ImeContextTracker`, one per editor in egui's
+  memory, with the cursor's line as surrounding text and the conservative `ImeChangeCause::Other`.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

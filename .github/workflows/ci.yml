@@ -34,6 +34,26 @@ jobs:
       - name: File sizes
         run: scripts/file_size.sh
 
+  # GitCraft builds rustext-egui against storytold's egui fork, with the storytold-egui feature.
+  egui-fork:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+
+      - name: rustext-egui against the egui fork
+        run: scripts/check_egui_fork.sh
+
   test:
     strategy:
       fail-fast: false

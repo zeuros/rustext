@@ -152,7 +152,7 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
   - [ ] A CRLF / LF preference for new lines
   - [ ] Copy as coloured HTML
   - [ ] A `MergeDocument` revision counter
-  - [ ] A CI job building against GitCraft's egui patch block
+  - [x] A CI job building against GitCraft's egui patch block — `scripts/check_egui_fork.sh`, CI's `egui-fork` job; the `storytold-egui` feature builds the fork's `IMEOutput` (D37)
 
 ## M13. Gitgud integration
 - [x] An adapter matching gitgud's uses (table in MONACO_FEATURES.md) — `docs/GITGUD_INTEGRATION.md` maps each Monaco use to the API; `tests/gitgud_snippets.rs` keeps it compiling
@@ -173,6 +173,7 @@ real server. Every feature is a commit on `main`.
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- `storytold-egui` feature: rustext-egui builds against GitCraft's egui fork, whose `IMEOutput` gained an owner and a context generation (D37); `scripts/check_egui_fork.sh` and CI's `egui-fork` job hold the fork revision, to keep equal to GitCraft's.
 - Build (M15 done): `rustext_workspace::build` picks the command and reads problems from rustc,
   gcc/clang, tsc and Python output; the playground runs it in the background, lists the problems
   in a bottom panel, underlines them in their tabs, F4 / Shift+F4 go through them (`--build`).
