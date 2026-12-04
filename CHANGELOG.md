@@ -1,4 +1,39 @@
 # Changelog
 
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.1](https://github.com/zeuros/rustext/compare/v0.1.0...v0.1.1) - 2026-12-04
+
+### Added
+
+- *(services)* code lenses from the language services
+- *(services)* format on type and format on paste
+- *(services)* format selection (Ctrl+K Ctrl+F)
+- *(services)* code actions (Ctrl+.), references and actions share one list
+- *(services)* format document (Shift+Alt+F)
+- go to symbol (Ctrl+Shift+O) from LSP or tree-sitter tags
+- *(services)* definitions and references in other documents, open requests
+- *(services)* find references (Shift+F12)
+- *(services)* document highlights
+- *(services)* inlay hints
+- *(services)* rename and signature help
+- *(services)* diagnostics from language services
+- *(lsp)* language server client as LanguageServices
+
+### Other
+
+- crates publishable to crates.io (internal dependency versions, readme, keywords, categories)
+- build the playground for six targets, archives on main and on v* releases
+- pin the complexity lint violations that predate the lints
+- *(lsp)* typed messages with lsp-types, tested against rust-analyzer
+- *(lsp)* incremental document sync
+- README
+# Changelog
+
 All notable changes to the rustext crates, which share one version. Written by
 [release-plz](https://release-plz.dev) from the conventional commits on `main`.
