@@ -1,13 +1,13 @@
 //! Reads the real `git diff` of text pairs with `unified_diff`, with several context sizes and
-//! `-w`, and checks the hunks rebuild the new text from the old one. Skipped when `git` is not
-//! installed.
+//! `-w`, and checks the hunks rebuild the new text from the old one, and that picked lines are
+//! numbered as Git prints them. Skipped when `git` is not installed.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 use rustext_core::Text;
 use rustext_diff::line_diff::raw_line;
-use rustext_diff::{DiffOptions, LineDiff, unified_diff};
+use rustext_diff::{DiffOptions, LineDiff, LineSelection, git_hunk_picks, unified_diff};
 
 const TEXT_PAIRS: &[(&str, &str)] = &[
     ("a\nb\nc\n", "a\nx\ny\nc\n"),
@@ -88,5 +88,40 @@ fn git_hunks_ignoring_whitespace_are_read() {
         let diff = unified_diff(&patch, &old.into(), &new.into(), &DiffOptions::default());
 
         assert!(diff.is_ok(), "{diff:?}\n{patch}");
+    }
+}
+
+/// For each hunk of the patch, the indices of its removed and added lines in its body.
+fn changed_body_lines(patch: &str) -> Vec<(usize, Vec<usize>)> {
+    let mut hunks: Vec<Vec<&str>> = Vec::new();
+    for line in patch.lines().skip_while(|line| !line.starts_with("@@")) {
+        if line.starts_with("@@") {
+            hunks.push(Vec::new());
+        } else if let Some(body) = hunks.last_mut() {
+            body.push(line);
+        }
+    }
+    let changed = |body: &[&str]| -> Vec<usize> {
+        body.iter().enumerate().filter(|(_, line)| line.starts_with(['-', '+'])).map(|(index, _)| index).collect()
+    };
+    hunks.iter().enumerate().map(|(index, body)| (index, changed(body))).collect()
+}
+
+#[test]
+fn every_changed_line_picked_is_every_changed_line_of_git_hunks() {
+    if !git_available() {
+        return;
+    }
+    for (index, &(old, new)) in TEXT_PAIRS.iter().enumerate() {
+        for context in ["-U0", "-U1", "-U3"] {
+            let patch = git_diff(&format!("{index}{context}-picks"), old, new, &[context]);
+            let diff = unified_diff(&patch, &old.into(), &new.into(), &DiffOptions::default()).unwrap();
+
+            let picks = git_hunk_picks(&patch, &LineSelection::all(&diff)).unwrap();
+
+            let picks: Vec<(usize, Vec<usize>)> =
+                picks.into_iter().map(|pick| (pick.hunk_index, pick.body_lines)).collect();
+            assert_eq!(picks, changed_body_lines(&patch), "{context}\n{patch}");
+        }
     }
 }

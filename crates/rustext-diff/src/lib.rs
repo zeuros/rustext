@@ -20,4 +20,4 @@ pub use layout::{
 pub use line_diff::{DiffOptions, Hunk, InnerChange, LineDiff, LineRange, diff_lines};
 pub use moves::MovedBlock;
 pub use patch::{LineSelection, PatchDirection, build_patch};
-pub use unified::{UnifiedDiffError, unified_diff};
+pub use unified::{GitHunkPick, UnifiedDiffError, git_hunk_picks, unified_diff};
