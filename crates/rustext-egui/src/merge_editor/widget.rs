@@ -1,7 +1,7 @@
 //! The `MergeEditor` widget: the two inputs side by side with aligned rows, a check box per
 //! conflict line, the editable result below and the toolbar.
 
-use egui::{CursorIcon, Painter, Rect, Shape, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
+use egui::{CursorIcon, Painter, Rect, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
 use rustext_core::decoration::{Decoration, DecorationKind};
 use rustext_core::display::{DisplayLayout, DisplayRow, RowContent};
 use rustext_core::style::{LineStyler, Rgba};
@@ -11,6 +11,7 @@ use super::MergeDocument;
 use super::toolbar::show_toolbar;
 use crate::code_editor::{CodeEditor, EditorGeometry, EditorResponse, MouseTarget, ViewConfig, to_rgba};
 use crate::keymap::Keymap;
+use crate::pane::follow_scroll;
 use crate::theme::EditorTheme;
 
 /// Aligned rows of the two inputs: each region takes as many rows as its longer side; picked
@@ -131,7 +132,7 @@ impl<'a> MergeEditor<'a> {
     #[expect(clippy::too_many_lines, reason = "predates the complexity lints (D28)")]
     pub fn show(self, ui: &mut Ui) -> MergeResponse {
         let Self { document, view_config, theme, keymap, stylers, labels } = self;
-        let [mut ours_styler, mut theirs_styler, mut result_styler] = match stylers {
+        let [ours_styler, theirs_styler, result_styler] = match stylers {
             Some([ours, theirs, result]) => [Some(ours), Some(theirs), Some(result)],
             None => [None, None, None],
         };
@@ -178,59 +179,38 @@ impl<'a> MergeEditor<'a> {
         let shared_scroll = document.ours_view.scroll_offset;
         document.theirs_view.scroll_offset = shared_scroll;
 
-        let ours_response = ui
-            .scope_builder(UiBuilder::new().max_rect(ours_rect), |ui| {
-                let mut editor =
-                    CodeEditor::new(&mut document.ours, &mut document.ours_view, view_config, theme, keymap)
-                        .id_salt("rustext-merge-ours")
-                        .aria_label("Ours")
-                        .display_layout(&ours_layout)
-                        .glyph_margin(true)
-                        .markers(true);
-                if let Some(styler) = ours_styler.take() {
-                    editor = editor.styler(styler);
-                }
-                editor.show(ui)
-            })
-            .inner;
-        let theirs_response = ui
-            .scope_builder(UiBuilder::new().max_rect(theirs_rect), |ui| {
-                let mut editor =
-                    CodeEditor::new(&mut document.theirs, &mut document.theirs_view, view_config, theme, keymap)
-                        .id_salt("rustext-merge-theirs")
-                        .aria_label("Theirs")
-                        .display_layout(&theirs_layout)
-                        .glyph_margin(true)
-                        .markers(true);
-                if let Some(styler) = theirs_styler.take() {
-                    editor = editor.styler(styler);
-                }
-                editor.show(ui)
-            })
-            .inner;
-        if document.theirs_view.scroll_offset != shared_scroll {
-            document.ours_view.scroll_offset = document.theirs_view.scroll_offset;
-            ui.ctx().request_repaint();
-        } else if document.ours_view.scroll_offset != shared_scroll {
+        let ours_response = CodeEditor::new(&mut document.ours, &mut document.ours_view, view_config, theme, keymap)
+            .id_salt("rustext-merge-ours")
+            .aria_label("Ours")
+            .display_layout(&ours_layout)
+            .glyph_margin(true)
+            .markers(true)
+            .optional_styler(ours_styler)
+            .show_in(ui, ours_rect);
+        let theirs_response =
+            CodeEditor::new(&mut document.theirs, &mut document.theirs_view, view_config, theme, keymap)
+                .id_salt("rustext-merge-theirs")
+                .aria_label("Theirs")
+                .display_layout(&theirs_layout)
+                .glyph_margin(true)
+                .markers(true)
+                .optional_styler(theirs_styler)
+                .show_in(ui, theirs_rect);
+        let theirs_scrolled = follow_scroll(&document.theirs_view, &mut document.ours_view, shared_scroll, ui.ctx());
+        if !theirs_scrolled && document.ours_view.scroll_offset != shared_scroll {
             ui.ctx().request_repaint();
         }
 
         let decorations = result_decorations(document, theme);
         let (note_lenses, note_regions) = document.note_lenses();
-        let result_response = ui
-            .scope_builder(UiBuilder::new().max_rect(result_rect), |ui| {
-                let mut editor =
-                    CodeEditor::new(&mut document.result, &mut document.result_view, view_config, theme, keymap)
-                        .id_salt("rustext-merge-result")
-                        .aria_label("Result")
-                        .decorations(&decorations)
-                        .code_lenses(&note_lenses);
-                if let Some(styler) = result_styler.take() {
-                    editor = editor.styler(styler);
-                }
-                editor.show(ui)
-            })
-            .inner;
+        let result_response =
+            CodeEditor::new(&mut document.result, &mut document.result_view, view_config, theme, keymap)
+                .id_salt("rustext-merge-result")
+                .aria_label("Result")
+                .decorations(&decorations)
+                .code_lenses(&note_lenses)
+                .optional_styler(result_styler)
+                .show_in(ui, result_rect);
         ui.advance_cursor_after_rect(rect);
 
         for changes in &result_response.outcome.applied_changes {

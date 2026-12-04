@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use egui::{Rect, Stroke, Ui, UiBuilder, pos2};
+use egui::{Rect, Stroke, Ui, pos2};
 use rustext_core::decoration::{Decoration, DecorationKind};
 use rustext_core::display::DisplayLayout;
 use rustext_core::services::CodeLens;
@@ -21,6 +21,7 @@ use rustext_diff::{
 
 use crate::code_editor::{CodeEditor, EditorResponse, EditorView, Foreign, MouseTarget, ViewConfig, to_rgba};
 use crate::keymap::{Action, Keymap};
+use crate::pane::follow_scroll;
 use crate::theme::EditorTheme;
 
 mod accessible_viewer;
@@ -266,7 +267,6 @@ impl<'a> DiffEditor<'a> {
         response
     }
 
-    #[expect(clippy::too_many_lines, reason = "predates the complexity lints (D28)")]
     fn show_side_by_side(&mut self, ui: &mut Ui, rect: Rect) -> DiffResponse {
         let ratio = self.document.dragged_split_ratio.unwrap_or(self.config.split_ratio).clamp(0.1, 0.9);
         let split_x = rect.left() + rect.width() * ratio;
@@ -286,15 +286,8 @@ impl<'a> DiffEditor<'a> {
 
         let shared_scroll = document.new_view.scroll_offset;
         document.old_view.scroll_offset = shared_scroll;
-        let old_response = ui
-            .scope_builder(UiBuilder::new().max_rect(old_rect), |ui| {
-                let mut editor = CodeEditor::new(
-                    &mut document.old,
-                    &mut document.old_view,
-                    self.view_config,
-                    self.theme,
-                    self.keymap,
-                )
+        let old_response =
+            CodeEditor::new(&mut document.old, &mut document.old_view, self.view_config, self.theme, self.keymap)
                 .id_salt("rustext-diff-old")
                 .aria_label("Original")
                 .wrap_under_given_layout()
@@ -302,26 +295,12 @@ impl<'a> DiffEditor<'a> {
                 .display_layout(&display.old_layout)
                 .decorations(&display.old_decorations)
                 .code_lenses(&display.old_move_lenses)
-                .markers(true);
-                if let Some(styler) = self.old_styler.as_deref_mut() {
-                    editor = editor.styler(styler);
-                }
-                editor.show(ui)
-            })
-            .inner;
-        if document.old_view.scroll_offset != shared_scroll {
-            document.new_view.scroll_offset = document.old_view.scroll_offset;
-            ui.ctx().request_repaint();
-        }
-        let new_response = ui
-            .scope_builder(UiBuilder::new().max_rect(new_rect), |ui| {
-                let mut editor = CodeEditor::new(
-                    &mut document.new,
-                    &mut document.new_view,
-                    self.view_config,
-                    self.theme,
-                    self.keymap,
-                )
+                .markers(true)
+                .optional_styler(self.old_styler.as_deref_mut())
+                .show_in(ui, old_rect);
+        follow_scroll(&document.old_view, &mut document.new_view, shared_scroll, ui.ctx());
+        let new_response =
+            CodeEditor::new(&mut document.new, &mut document.new_view, self.view_config, self.theme, self.keymap)
                 .id_salt("rustext-diff-new")
                 .aria_label("Modified")
                 .wrap_under_given_layout()
@@ -329,17 +308,10 @@ impl<'a> DiffEditor<'a> {
                 .display_layout(&display.new_layout)
                 .decorations(&display.new_decorations)
                 .code_lenses(&new_lenses)
-                .markers(true);
-                if let Some(styler) = self.new_styler.as_deref_mut() {
-                    editor = editor.styler(styler);
-                }
-                editor.show(ui)
-            })
-            .inner;
-        if document.new_view.scroll_offset != shared_scroll {
-            document.old_view.scroll_offset = document.new_view.scroll_offset;
-            ui.ctx().request_repaint();
-        }
+                .markers(true)
+                .optional_styler(self.new_styler.as_deref_mut())
+                .show_in(ui, new_rect);
+        follow_scroll(&document.new_view, &mut document.old_view, shared_scroll, ui.ctx());
         ui.painter().vline(split_x, rect.y_range(), Stroke::new(2.0, self.theme.widget_border));
 
         self.after_show(Some(old_response), new_response, DiffViewMode::SideBySide, ui)
@@ -365,20 +337,13 @@ impl<'a> DiffEditor<'a> {
         let foreign_decorations: Vec<Decoration> =
             display.old_decorations.iter().cloned().chain(selected_removed).collect();
 
-        let new_response = ui
-            .scope_builder(UiBuilder::new().max_rect(rect), |ui| {
-                let foreign = Foreign {
-                    text: document.old.text(),
-                    styler: self.old_styler.as_deref_mut().map(|styler| styler as &mut dyn LineStyler),
-                    decorations: &foreign_decorations,
-                };
-                let mut editor = CodeEditor::new(
-                    &mut document.new,
-                    &mut document.new_view,
-                    self.view_config,
-                    self.theme,
-                    self.keymap,
-                )
+        let foreign = Foreign {
+            text: document.old.text(),
+            styler: self.old_styler.as_deref_mut().map(|styler| styler as &mut dyn LineStyler),
+            decorations: &foreign_decorations,
+        };
+        let new_response =
+            CodeEditor::new(&mut document.new, &mut document.new_view, self.view_config, self.theme, self.keymap)
                 .id_salt("rustext-diff-new")
                 .aria_label("Modified")
                 .wrap_under_given_layout()
@@ -387,13 +352,9 @@ impl<'a> DiffEditor<'a> {
                 .decorations(&display.new_decorations)
                 .code_lenses(&new_lenses)
                 .foreign(foreign)
-                .markers(true);
-                if let Some(styler) = self.new_styler.as_deref_mut() {
-                    editor = editor.styler(styler);
-                }
-                editor.show(ui)
-            })
-            .inner;
+                .markers(true)
+                .optional_styler(self.new_styler.as_deref_mut())
+                .show_in(ui, rect);
         self.after_show(None, new_response, DiffViewMode::Inline, ui)
     }
 

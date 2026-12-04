@@ -4,6 +4,7 @@ pub mod code_editor;
 pub mod diff_editor;
 pub mod keymap;
 pub mod merge_editor;
+mod pane;
 pub mod theme;
 pub mod workspace;
 
