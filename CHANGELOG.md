@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/zeuros/rustext/compare/v0.1.2...v0.2.0) - 2026-12-04
+
+### Added
+
+- *(egui)* [**breaking**] hunk headers carry the host's actions
+- *(diff)* git_hunk_picks numbers picked lines in Git's hunks
+- *(egui)* DiffDocument::with_diff and set_diff show the host's diff
+- *(syntax)* tree-sitter grammars behind cargo features, picked by the host
+- *(diff)* unified_diff reads Git's unified diff of a file as a LineDiff
+
+### Fixed
+
+- *(core)* emoji sequences are not invisible characters
+
 ## [0.1.2](https://github.com/zeuros/rustext/compare/v0.1.1...v0.1.2) - 2026-12-04
 
 ### Added
