@@ -147,8 +147,6 @@ fn line_keys(text: &Text, ignore_trim_whitespace: bool) -> impl Iterator<Item = 
 
 pub fn diff_lines(old: &Text, new: &Text, options: &DiffOptions) -> LineDiff {
     let started_at = Instant::now();
-    let old_line_count = git_line_count(old);
-    let new_line_count = git_line_count(new);
 
     let mut input: InternedInput<String> = InternedInput::default();
     input.update_before(line_keys(old, options.ignore_trim_whitespace));
@@ -156,12 +154,29 @@ pub fn diff_lines(old: &Text, new: &Text, options: &DiffOptions) -> LineDiff {
     let mut diff = Diff::compute(Algorithm::Myers, &input);
     diff.postprocess_lines(&input);
 
+    let line_ranges = diff.hunks().map(|hunk| {
+        let old_range = LineRange::new(hunk.before.start as usize, hunk.before.end as usize);
+        let new_range = LineRange::new(hunk.after.start as usize, hunk.after.end as usize);
+        (old_range, new_range)
+    });
+    line_diff_of(old, new, line_ranges, options, started_at)
+}
+
+/// The diff whose hunks change these line ranges, with their inner changes and moves as
+/// `options` asks (the time limit counted from `started_at`).
+pub(crate) fn line_diff_of(
+    old: &Text,
+    new: &Text,
+    line_ranges: impl Iterator<Item = (LineRange, LineRange)>,
+    options: &DiffOptions,
+    started_at: Instant,
+) -> LineDiff {
+    let old_line_count = git_line_count(old);
+    let new_line_count = git_line_count(new);
+
     let mut hit_time_limit = false;
-    let hunks: Vec<Hunk> = diff
-        .hunks()
-        .map(|hunk| {
-            let old_range = LineRange::new(hunk.before.start as usize, hunk.before.end as usize);
-            let new_range = LineRange::new(hunk.after.start as usize, hunk.after.end as usize);
+    let hunks: Vec<Hunk> = line_ranges
+        .map(|(old_range, new_range)| {
             let is_replacement = !old_range.is_empty() && !new_range.is_empty();
             let is_small = old_range.len() + new_range.len() <= options.max_inner_change_lines;
             let has_time = started_at.elapsed() < options.max_computation_time;
