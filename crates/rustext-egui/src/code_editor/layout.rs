@@ -227,7 +227,7 @@ fn append_piece(job: &mut LayoutJob, piece: &str, format: TextFormat) {
 /// `color_overrides` (sorted by column) on their chars, and `injections` (sorted by column)
 /// before their column. Returns the job and, for each char column (plus the end), its char
 /// index in the job's text, before any injection at that column (the cursor stays before it).
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "predates the complexity lints (D28)")]
 pub(super) fn line_layout_job(
     content: &str,
     spans: &[StyledSpan],

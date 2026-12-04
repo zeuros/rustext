@@ -1,24 +1,15 @@
 //! Whitespace rendering: `·` on spaces and `→` on tabs (Monaco's `renderWhitespace`).
 
-use egui::{Painter, Stroke, pos2};
-use rustext_core::{Selections, Text};
+use egui::{Stroke, pos2};
+use rustext_core::Selections;
 
-use super::layout::LineLayout;
-use super::{CodeEditor, Metrics, WhitespaceRendering};
+use super::paint::LineRow;
+use super::{CodeEditor, WhitespaceRendering};
 
 impl CodeEditor<'_> {
     /// `·` on spaces and `→` on tabs, where the whitespace rendering mode wants them.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn paint_whitespace(
-        &self,
-        painter: &Painter,
-        metrics: &Metrics,
-        text: &Text,
-        line: usize,
-        layout: &LineLayout,
-        top: f32,
-        selections: &Selections,
-    ) {
+    pub(super) fn paint_whitespace(&self, line_row: &LineRow, selections: &Selections) {
+        let LineRow { painter, metrics, text, line, layout, top } = *line_row;
         let mode = self.config.render_whitespace;
         if mode == WhitespaceRendering::None {
             return;

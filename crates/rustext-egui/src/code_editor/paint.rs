@@ -8,7 +8,6 @@ use rustext_core::{Position, Selection, Selections, Text};
 use super::folding::folded_header_lines;
 use super::layout::{LineLayout, to_color};
 use super::{CodeEditor, CurrentLineHighlight, CursorStyle, Drag, LineNumbers, Metrics};
-use crate::theme::EditorTheme;
 
 mod ime;
 
@@ -27,6 +26,17 @@ struct PaintedRow {
     row: usize,
     content: RowContent,
     layout: Option<LineLayout>,
+}
+
+/// One row showing a line of `text` (or a segment of it when it wraps), as it is painted:
+/// the painter and metrics it is painted with, its laid-out text and its top in pixels.
+pub(super) struct LineRow<'a> {
+    pub painter: &'a Painter,
+    pub metrics: &'a Metrics,
+    pub text: &'a Text,
+    pub line: usize,
+    pub layout: &'a LineLayout,
+    pub top: f32,
 }
 
 impl CodeEditor<'_> {
@@ -99,49 +109,35 @@ impl CodeEditor<'_> {
                 (RowContent::Line(line) | RowContent::Wrapped { line, .. }, Some(layout)) => {
                     let is_first_segment = matches!(painted.content, RowContent::Line(_));
                     let is_last_segment = layout.end_column() >= text.line_len(line);
-                    self.paint_line_decorations(&text_painter, metrics, &text, line, layout, top, self.decorations);
-                    let service_diagnostics = &self.view.service_diagnostics;
-                    self.paint_line_decorations(&text_painter, metrics, &text, line, layout, top, service_diagnostics);
-                    self.paint_line_decorations(&text_painter, metrics, &text, line, layout, top, &find_decorations);
-                    self.paint_line_decorations(
-                        &text_painter,
-                        metrics,
-                        &text,
-                        line,
-                        layout,
-                        top,
-                        &structure_decorations,
-                    );
-                    self.paint_selections(&text_painter, metrics, &text, line, layout, top, &selections, has_focus);
+                    let line_row = LineRow { painter: &text_painter, metrics, text: &text, line, layout, top };
+                    self.paint_line_decorations(&line_row, self.decorations);
+                    self.paint_line_decorations(&line_row, &self.view.service_diagnostics);
+                    self.paint_line_decorations(&line_row, &find_decorations);
+                    self.paint_line_decorations(&line_row, &structure_decorations);
+                    self.paint_selections(&line_row, &selections, has_focus);
                     let level = line.checked_sub(first_visible_line).and_then(|index| indent_levels.get(index));
                     if let Some(&level) = level.filter(|_| is_first_segment) {
-                        self.paint_indent_guides(&text_painter, metrics, line, level, top, active_guide);
+                        self.paint_indent_guides(&line_row, level, active_guide);
                     }
-                    self.paint_galley(&text_painter, metrics, layout, top);
-                    self.paint_whitespace(&text_painter, metrics, &text, line, layout, top, &selections);
+                    self.paint_galley(&line_row);
+                    self.paint_whitespace(&line_row, &selections);
                     if is_last_segment
                         && self.config.show_carriage_returns
                         && text.line_ending_of(line) == Some(rustext_core::LineEnding::CrLf)
                     {
-                        self.paint_end_of_line_label(&text_painter, metrics, layout, top, "CR", theme.whitespace);
+                        self.paint_end_of_line_label(&line_row, "CR", theme.whitespace);
                     }
                     if is_last_segment && folded_headers.binary_search(&line).is_ok() {
-                        self.paint_end_of_line_label(&text_painter, metrics, layout, top, "⋯", theme.foreground);
+                        self.paint_end_of_line_label(&line_row, "⋯", theme.foreground);
                     }
                 }
                 (RowContent::Foreign(line), Some(layout)) => {
+                    let foreign_text = self.foreign.as_ref().map_or(&text, |foreign| foreign.text);
+                    let line_row = LineRow { painter: &text_painter, metrics, text: foreign_text, line, layout, top };
                     if let Some(foreign) = &self.foreign {
-                        self.paint_line_decorations(
-                            &text_painter,
-                            metrics,
-                            foreign.text,
-                            line,
-                            layout,
-                            top,
-                            foreign.decorations,
-                        );
+                        self.paint_line_decorations(&line_row, foreign.decorations);
                     }
-                    self.paint_galley(&text_painter, metrics, layout, top);
+                    self.paint_galley(&line_row);
                 }
                 (RowContent::Padding, _) => paint_padding(&text_painter, row_rect, theme.diff_padding_background),
                 (RowContent::CodeLens(line), _) => {
@@ -204,7 +200,10 @@ impl CodeEditor<'_> {
             for selection in selections.iter() {
                 let head = text.position(selection.head);
                 if let Some((row, layout)) = row_of_position(head) {
-                    self.paint_cursor(&text_painter, metrics, row, layout, head, &theme);
+                    let top = self.row_top(metrics, row);
+                    let line_row =
+                        LineRow { painter: &text_painter, metrics, text: &text, line: head.line, layout, top };
+                    self.paint_cursor(&line_row, head.column);
                 }
             }
         }
@@ -213,7 +212,10 @@ impl CodeEditor<'_> {
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
             }
             if let Some((row, layout)) = row_of_position(primary_head) {
-                self.paint_ime(ui, editor_id, &text_painter, metrics, row, layout, primary_head, &theme);
+                let top = self.row_top(metrics, row);
+                let line_row =
+                    LineRow { painter: &text_painter, metrics, text: &text, line: primary_head.line, layout, top };
+                self.paint_ime(ui, editor_id, &line_row, primary_head.column);
             }
         }
         if self.styler.as_deref().is_some_and(|styler| styler.is_catching_up()) {
@@ -277,7 +279,8 @@ impl CodeEditor<'_> {
         painter.hline(full_left..=metrics.text_rect.right(), bottom, Stroke::new(1.0, theme.widget_border));
     }
 
-    fn paint_galley(&self, painter: &Painter, metrics: &Metrics, layout: &LineLayout, top: f32) {
+    fn paint_galley(&self, line_row: &LineRow) {
+        let LineRow { painter, metrics, layout, top, .. } = *line_row;
         let text_top = top + (metrics.row_height - layout.galley.size().y) / 2.0;
         painter.galley(
             pos2(self.text_left(metrics) + layout.indent_px, text_top),
@@ -288,16 +291,8 @@ impl CodeEditor<'_> {
 
     /// Vertical lines at each indentation level of the line; the guide of the cursor's block
     /// (`active_guide`: level, first line, last line) in a brighter color.
-    #[expect(clippy::too_many_arguments, reason = "predates the complexity lints (D28)")]
-    fn paint_indent_guides(
-        &self,
-        painter: &Painter,
-        metrics: &Metrics,
-        line: usize,
-        level: usize,
-        top: f32,
-        active_guide: Option<(usize, usize, usize)>,
-    ) {
+    fn paint_indent_guides(&self, line_row: &LineRow, level: usize, active_guide: Option<(usize, usize, usize)>) {
+        let LineRow { painter, metrics, line, top, .. } = *line_row;
         let indent_width = self.state.config.indentation.tab_size as f32 * metrics.char_width;
         let text_left = self.text_left(metrics);
         for guide in 0..level {
@@ -311,16 +306,8 @@ impl CodeEditor<'_> {
     }
 
     /// A small label after the line's text: `CR` for a `\r\n` line, `⋯` for a folded line.
-    #[expect(clippy::too_many_arguments, reason = "predates the complexity lints (D28)")]
-    fn paint_end_of_line_label(
-        &self,
-        painter: &Painter,
-        metrics: &Metrics,
-        layout: &LineLayout,
-        top: f32,
-        label: &str,
-        color: Color32,
-    ) {
+    fn paint_end_of_line_label(&self, line_row: &LineRow, label: &str, color: Color32) {
+        let LineRow { painter, metrics, layout, top, .. } = *line_row;
         let font_id = metrics.font_id_scaled(if label == "⋯" { 1.0 } else { 0.7 });
         let galley = painter.layout_no_wrap(label.to_string(), font_id, color);
         let left = self.text_left(metrics) + layout.width() + metrics.char_width * 0.5;
@@ -333,18 +320,8 @@ impl CodeEditor<'_> {
         painter.galley(rect.min + padding, galley, color);
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn paint_selections(
-        &self,
-        painter: &Painter,
-        metrics: &Metrics,
-        text: &Text,
-        line: usize,
-        layout: &LineLayout,
-        top: f32,
-        selections: &Selections,
-        has_focus: bool,
-    ) {
+    fn paint_selections(&self, line_row: &LineRow, selections: &Selections, has_focus: bool) {
+        let LineRow { painter, metrics, text, line, layout, top } = *line_row;
         let text_left = self.text_left(metrics);
         let line_start = text.line_start(line);
         let line_end = text.line_content_end(line);
@@ -370,17 +347,8 @@ impl CodeEditor<'_> {
     }
 
     /// Whole-line and inline decorations of `line` of `text` (own or foreign).
-    #[allow(clippy::too_many_arguments)]
-    fn paint_line_decorations(
-        &self,
-        painter: &Painter,
-        metrics: &Metrics,
-        text: &Text,
-        line: usize,
-        layout: &LineLayout,
-        top: f32,
-        decorations: &[Decoration],
-    ) {
+    fn paint_line_decorations(&self, line_row: &LineRow, decorations: &[Decoration]) {
+        let LineRow { painter, metrics, text, line, layout, top } = *line_row;
         let line_start = text.line_start(line);
         let line_end = text.line_content_end(line);
         let text_left = self.text_left(metrics);
@@ -431,19 +399,12 @@ impl CodeEditor<'_> {
         }
     }
 
-    #[expect(clippy::too_many_arguments, reason = "predates the complexity lints (D28)")]
-    fn paint_cursor(
-        &self,
-        painter: &Painter,
-        metrics: &Metrics,
-        row: usize,
-        layout: &LineLayout,
-        head: Position,
-        theme: &EditorTheme,
-    ) {
-        let top = self.row_top(metrics, row);
-        let x = self.text_left(metrics) + layout.x_of_column(head.column);
-        let next_x = self.text_left(metrics) + layout.x_of_column(head.column + 1);
+    /// The cursor at `column` of the row's line.
+    fn paint_cursor(&self, line_row: &LineRow, column: usize) {
+        let LineRow { painter, metrics, layout, top, .. } = *line_row;
+        let theme = self.theme;
+        let x = self.text_left(metrics) + layout.x_of_column(column);
+        let next_x = self.text_left(metrics) + layout.x_of_column(column + 1);
         let char_width = if next_x > x { next_x - x } else { metrics.char_width };
         let rect = match self.config.cursor_style {
             CursorStyle::Line => Rect::from_min_size(pos2(x - 1.0, top), vec2(2.0, metrics.row_height)),
@@ -461,20 +422,10 @@ impl CodeEditor<'_> {
     }
 
     /// Shows the IME composition text at the primary cursor and tells the platform where it is.
-    #[allow(clippy::too_many_arguments)]
-    fn paint_ime(
-        &self,
-        ui: &Ui,
-        editor_id: egui::Id,
-        painter: &Painter,
-        metrics: &Metrics,
-        row: usize,
-        layout: &LineLayout,
-        primary_head: Position,
-        theme: &EditorTheme,
-    ) {
-        let top = self.row_top(metrics, row);
-        let x = self.text_left(metrics) + layout.x_of_column(primary_head.column);
+    fn paint_ime(&self, ui: &Ui, editor_id: egui::Id, line_row: &LineRow, column: usize) {
+        let LineRow { painter, metrics, layout, top, .. } = *line_row;
+        let theme = self.theme;
+        let x = self.text_left(metrics) + layout.x_of_column(column);
         let cursor_rect = Rect::from_min_size(pos2(x, top), vec2(2.0, metrics.row_height));
         if let Some(preedit) = &self.view.ime_preedit {
             let galley = painter.layout_no_wrap(preedit.clone(), metrics.font_id(), theme.foreground);

@@ -126,8 +126,7 @@ impl CodeEditor<'_> {
         count
     }
 
-    #[allow(clippy::too_many_arguments)]
-    #[expect(clippy::too_many_lines, reason = "predates the complexity lints (D28)")]
+    #[expect(clippy::too_many_arguments, clippy::too_many_lines, reason = "predates the complexity lints (D28)")]
     fn press(
         &mut self,
         ui: &Ui,
