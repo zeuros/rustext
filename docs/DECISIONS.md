@@ -600,6 +600,22 @@ per grammar (`rust`, `python`, `javascript`, `typescript` (with TSX), `json`, `g
   rustext-syntax without any grammar and runs its tests there, and fails when rustext-egui or
   rustext-workspace turns on a rustext-syntax feature.
 
+## D40. A diff document can show the host's diff
+
+GitCraft stages, stashes and reverts through Git's own hunks, so its diff view must show exactly
+those hunks, or the line numbers it sends to `git apply` stop matching what the user picked.
+`DiffDocument::with_diff(old, new, diff)` and `set_diff(diff)` take the host's `LineDiff`.
+
+- While the diff is the host's (`is_diff_from_host()`), rustext computes none: not on
+  `DiffOptions` changes, not after edits. The host diffs the edited text again and calls
+  `set_diff`; `DiffResponse::diff_changed` stays false, and the edit shows in the sides'
+  `EditorResponse`s.
+- `set_texts` goes back to rustext's diff: new texts make the old host diff wrong. A host
+  showing its own diff calls `set_diff` after it.
+- The line ranges must fit the texts, but drawing a diff that doesn't (the file changed on disk
+  before Git's diff came back, or an edit not diffed yet) doesn't panic.
+- Ignore-whitespace diffs are then Git's (`-w`), not `DiffOptions::ignore_trim_whitespace`.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |

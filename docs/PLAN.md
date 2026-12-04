@@ -141,7 +141,7 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
     `scripts/egui_features.sh`)
   - [x] Tree-sitter grammars behind cargo features (one per language, plus `all`; D39, checked by
     `scripts/grammar_features.sh`)
-  - [ ] `DiffDocument::with_diff` / `set_diff`: a diff supplied by the host
+  - [x] `DiffDocument::with_diff` / `set_diff`: a diff supplied by the host (D40)
   - [ ] `rustext_diff::unified`: Git's unified hunks to a `LineDiff`
   - [ ] Picked lines in Git's hunk numbering (hunk index, line indices in its body)
   - [ ] Host actions on hunk headers, reported in `DiffResponse`
@@ -171,10 +171,12 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M16 in order (P0: `DiffDocument::with_diff` / `set_diff`). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
+**Next**: M16 in order (P0: `rustext_diff::unified`, Git's unified hunks to a `LineDiff`). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- `DiffDocument::with_diff` / `set_diff`: the host's diff (Git's hunks) is shown, and rustext
+  stops diffing until the next `set_diff` or `set_texts` (D40).
 - Tree-sitter grammars are rustext-syntax cargo features (one per language, `all` by default);
   the other rustext crates turn none on, so the host picks; checked by
   `scripts/grammar_features.sh`, which also tests rustext-syntax without any grammar (D39).

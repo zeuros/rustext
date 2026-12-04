@@ -3,12 +3,14 @@
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2};
 use egui_kittest::Harness;
-use rustext_diff::{CollapseOptions, LineSelection, PatchDirection, build_patch};
+use rustext_diff::{CollapseOptions, Hunk, LineDiff, LineRange, LineSelection, PatchDirection, build_patch};
 use rustext_egui::diff_editor::select_lines;
 use rustext_egui::{DiffDocument, DiffEditor, DiffSide, DiffViewConfig, DiffViewMode, EditorTheme, Keymap, ViewConfig};
 
 struct Fixture {
     document: DiffDocument,
+    /// `DiffResponse::diff_changed` of the last frame.
+    diff_changed: bool,
     config: DiffViewConfig,
     view_config: ViewConfig,
     theme: EditorTheme,
@@ -16,8 +18,13 @@ struct Fixture {
 }
 
 fn harness(old: &str, new: &str, config: DiffViewConfig) -> Harness<'static, Fixture> {
+    harness_of(DiffDocument::new(old, new), config)
+}
+
+fn harness_of(document: DiffDocument, config: DiffViewConfig) -> Harness<'static, Fixture> {
     let fixture = Fixture {
-        document: DiffDocument::new(old, new),
+        document,
+        diff_changed: false,
         config,
         view_config: ViewConfig { cursor_blinking: false, ..ViewConfig::default() },
         theme: EditorTheme::dark(),
@@ -25,14 +32,15 @@ fn harness(old: &str, new: &str, config: DiffViewConfig) -> Harness<'static, Fix
     };
     let mut harness = Harness::builder().with_size(Vec2::new(1000.0, 500.0)).with_step_dt(1.0 / 60.0).build_ui_state(
         |ui, fixture: &mut Fixture| {
-            DiffEditor::new(
+            fixture.diff_changed = DiffEditor::new(
                 &mut fixture.document,
                 &fixture.config,
                 &fixture.view_config,
                 &fixture.theme,
                 &fixture.keymap,
             )
-            .show(ui);
+            .show(ui)
+            .diff_changed;
         },
         fixture,
     );
@@ -281,4 +289,80 @@ fn folding_a_block_of_the_new_side_hides_its_rows_on_both_sides() {
     click(&mut harness, old_row_1);
     let old = &harness.state().document.old;
     assert_eq!(old.text().position(old.selections().primary().head).line, 3);
+}
+
+/// Git's hunk for "a b c" to "a x c" when it takes `a` as changed too: rustext alone would
+/// find `b` to `x` only.
+fn host_diff() -> LineDiff {
+    let hunk = Hunk { old: LineRange::new(0, 2), new: LineRange::new(0, 2), inner_changes: Vec::new() };
+    LineDiff { hunks: vec![hunk], old_line_count: 3, new_line_count: 3, ..LineDiff::default() }
+}
+
+fn side_by_side() -> DiffViewConfig {
+    DiffViewConfig { inline_below_width: 0.0, ..DiffViewConfig::default() }
+}
+
+#[test]
+fn a_host_diff_is_shown_instead_of_a_computed_one() {
+    let harness = harness_of(DiffDocument::with_diff("a\nb\nc\n", "a\nx\nc\n", host_diff()), side_by_side());
+
+    let document = &harness.state().document;
+    assert!(document.is_diff_from_host());
+    assert_eq!(*document.diff(), host_diff());
+}
+
+#[test]
+fn an_edit_keeps_the_host_diff_until_the_host_sets_the_next() {
+    let mut harness = harness_of(DiffDocument::with_diff("a\nb\nc\n", "a\nx\nc\n", host_diff()), side_by_side());
+
+    click_new_row(&mut harness, 2);
+    harness.event(Event::Text("!".into()));
+    harness.run();
+
+    assert_eq!(*harness.state().document.diff(), host_diff());
+    assert!(!harness.state().diff_changed);
+}
+
+#[test]
+fn a_host_diff_longer_than_the_edited_text_is_still_drawn() {
+    let mut harness = harness_of(DiffDocument::with_diff("a\nb\nc\n", "a\nx\nc\n", host_diff()), side_by_side());
+
+    click_new_row(&mut harness, 0);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    harness.key_press(Key::Backspace);
+    harness.run();
+
+    assert_eq!(harness.state().document.new.text().to_string(), "");
+    assert_eq!(*harness.state().document.diff(), host_diff());
+}
+
+#[test]
+fn new_texts_are_diffed_by_rustext_again() {
+    let mut document = DiffDocument::with_diff("a\nb\nc\n", "a\nx\nc\n", host_diff());
+
+    document.set_texts("a\n".into(), "a\nb\n".into());
+    let mut harness = harness_of(document, side_by_side());
+    harness.run();
+
+    let document = &harness.state().document;
+    assert!(!document.is_diff_from_host());
+    assert_eq!(document.diff().hunks.len(), 1);
+    assert_eq!(document.diff().hunks[0].new, LineRange::new(1, 2));
+}
+
+#[test]
+fn a_host_diff_beyond_the_texts_is_drawn_in_every_view() {
+    for mode in [DiffViewMode::SideBySide, DiffViewMode::Inline] {
+        let config = DiffViewConfig {
+            mode,
+            inline_below_width: 0.0,
+            collapse_unchanged: Some(CollapseOptions::default()),
+            ..DiffViewConfig::default()
+        };
+        let mut harness = harness_of(DiffDocument::with_diff("", "", host_diff()), config);
+        harness.run();
+        harness.key_press(Key::F7);
+        harness.key_press_modifiers(Modifiers::ALT, Key::F2);
+        harness.run();
+    }
 }

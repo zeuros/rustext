@@ -34,6 +34,9 @@ let response = DiffEditor::new(&mut document, &split, &view_config, &theme, &key
   is `ViewConfig::current_line_highlight`, `colorDecorators` doesn't exist.
 - `onDidUpdateDiff` → `response.diff_changed`; `getLineChanges()` → `document.diff().hunks`
   (0-based `LineRange`s, `inner_changes` for the words).
+- To show Git's own hunks instead of rustext's diff, so picked lines match `git apply`:
+  `DiffDocument::with_diff(old, new, diff)` or `document.set_diff(diff)` (D40). rustext then
+  stops diffing, also after edits, until the next `set_diff` or `set_texts`.
 - The `\r` → `␍` hack is gone: a CRLF ↔ LF change is a change in the diff itself, and
   `ViewConfig::show_carriage_returns` marks the `\r` of CRLF lines with a small `CR`.
 

@@ -92,6 +92,8 @@ pub struct DiffDocument {
     diff: LineDiff,
     diff_options: DiffOptions,
     is_diff_stale: bool,
+    /// The host supplied the diff (`set_diff`): rustext doesn't compute it.
+    is_diff_from_host: bool,
     expanded_old_lines: Vec<usize>,
     display: Option<DiffDisplay>,
     focused_side: DiffSide,
@@ -109,7 +111,9 @@ pub struct DiffResponse {
     /// The old side's editor; `None` in an inline view.
     pub old: Option<EditorResponse>,
     pub new: EditorResponse,
-    /// The diff was computed again (a side was edited, or new texts were set).
+    /// The diff was computed again after a side was edited. Never with a host diff
+    /// (`DiffDocument::set_diff`), which stays until the host sets the next one: the edit is in
+    /// `new.outcome` (or `old`'s).
     pub diff_changed: bool,
     pub mode_shown: DiffViewMode,
 }
@@ -395,7 +399,8 @@ impl<'a> DiffEditor<'a> {
             document.refresh_diff(&self.config.diff_options);
             ui.ctx().request_repaint();
         }
-        DiffResponse { old, new, diff_changed: text_changed, mode_shown: mode }
+        let diff_changed = text_changed && !document.is_diff_from_host();
+        DiffResponse { old, new, diff_changed, mode_shown: mode }
     }
 }
 
