@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 EGUI_FORK_URL=https://github.com/storytold/egui.git
-EGUI_FORK_REV=6d518fc799681571963842f95b55a6b68431b15a
+EGUI_FORK_REV=62857d6f400d3cea47499beed15df2c0d4548493
 
 patches=()
 for crate in ecolor emath epaint epaint_default_fonts egui; do
