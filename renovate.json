@@ -5,7 +5,25 @@
   "timezone": "Europe/Paris",
   "automerge": true,
   "platformAutomerge": true,
+  "customDatasources": {
+    "eguiFork": {
+      "description": "The egui version on storytold's egui fork's next branch, the one gitgud patches in.",
+      "defaultRegistryUrlTemplate": "https://raw.githubusercontent.com/storytold/egui/next/Cargo.toml",
+      "format": "toml",
+      "transformTemplates": ["{\"releases\": [{\"version\": workspace.package.version}]}"]
+    }
+  },
   "customManagers": [
+    {
+      "customType": "regex",
+      "description": "egui minors follow the fork: a stock egui the fork isn't on yet would break gitgud.",
+      "managerFilePatterns": ["/^Cargo\\.toml$/"],
+      "matchStrings": [
+        "\\n(?<depName>egui|eframe|egui_kittest) = (\\{ version = )?\"(?<currentValue>[0-9.]+)\""
+      ],
+      "datasourceTemplate": "custom.eguiFork",
+      "versioningTemplate": "cargo"
+    },
     {
       "customType": "regex",
       "description": "The egui fork's revision the egui-fork CI job builds against, following its next branch like gitgud.",
@@ -32,12 +50,18 @@
       "groupName": "cargo minor and patch"
     },
     {
-      "description": "egui's types are in rustext-egui's API: a new egui minor or major is a breaking release (D53).",
+      "description": "Stock egui minors come from the fork rule below instead.",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["egui", "eframe", "egui_kittest"],
       "matchUpdateTypes": ["minor", "major"],
+      "enabled": false
+    },
+    {
+      "description": "egui's types are in rustext-egui's API: a new egui minor is a breaking release (D53). It needs code changes and a Cargo.lock refresh, so it waits for a person.",
+      "matchDatasources": ["custom.eguiFork"],
       "groupName": "egui",
-      "commitMessagePrefix": "feat(deps)!:"
+      "commitMessagePrefix": "feat(deps)!:",
+      "automerge": false
     },
     {
       "matchManagers": ["github-actions"],

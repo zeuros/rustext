@@ -856,11 +856,16 @@ their own once CI passes, so a dependency update reaches crates.io without a man
 - egui's types are in rustext-egui's API, so an egui minor or major update is committed as
   `feat(deps)!:` and released as a new rustext minor version (0.x). No other dependency is in the
   public API (regex 1.x aside), so their updates are patch releases.
+- egui minors follow storytold's egui fork, not crates.io: gitgud patches the fork's `next` branch
+  in, and a stock egui the fork isn't on yet would break it. A custom datasource reads the
+  version from the fork's `Cargo.toml` on `next`; the cargo manager only proposes egui patches.
+  The egui minor pull request needs code changes and a `Cargo.lock` refresh (the regex manager
+  doesn't touch the lock), so it doesn't merge itself.
 - `release-plz.yml` turns on auto-merge (rebase) for the release pull request it opens: every
   merge to `main` is published after one CI run, so a breaking change is marked (`feat!` /
   `BREAKING CHANGE:`) before it is merged; `cargo-semver-checks` catches most unmarked ones.
-- GitHub's auto-merge only waits for required checks: `main` needs `lint` and the three `test`
-  jobs required (repository settings), or the pull requests would merge before CI ends.
+- GitHub's auto-merge only waits for required checks: `main` needs `lint`, the `test` jobs and
+  `egui-fork` required (repository settings), or the pull requests would merge before CI ends.
 - An update that only moves `Cargo.lock` publishes nothing: dependents resolve their own versions.
 - Rejected: Dependabot next to Renovate (two bots opening the same updates).
 
