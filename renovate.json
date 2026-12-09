@@ -5,7 +5,27 @@
   "timezone": "Europe/Paris",
   "automerge": true,
   "platformAutomerge": true,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The egui fork's revision the egui-fork CI job builds against, following its next branch like gitgud.",
+      "managerFilePatterns": ["/^scripts/check_egui_fork\\.sh$/"],
+      "matchStrings": [
+        "EGUI_FORK_URL=(?<packageName>\\S+)\\nEGUI_FORK_REV=(?<currentDigest>[0-9a-f]{40})"
+      ],
+      "depNameTemplate": "storytold/egui",
+      "datasourceTemplate": "git-refs",
+      "currentValueTemplate": "next"
+    }
+  ],
   "packageRules": [
+    {
+      "description": "Only CI builds against the fork: its updates release nothing.",
+      "matchDepNames": ["storytold/egui"],
+      "groupName": "egui fork",
+      "semanticCommitType": "ci",
+      "semanticCommitScope": "deps"
+    },
     {
       "matchManagers": ["cargo"],
       "matchUpdateTypes": ["minor", "patch"],
