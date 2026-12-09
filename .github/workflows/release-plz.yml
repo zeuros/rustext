@@ -4,6 +4,7 @@ name: Release-plz
 # it is merged. RELEASE_PLZ_TOKEN (a fine-grained token with contents and pull-requests write) is
 # used instead of GITHUB_TOKEN, whose pull requests and tags would not start ci.yml or playground.yml.
 # CARGO_REGISTRY_TOKEN publishes to crates.io, including the first publish of each crate.
+# Both pull requests merge themselves: Renovate's and the release one (D53).
 
 on:
   push:
@@ -48,7 +49,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: release-plz/action@v0.5
+        id: release-plz
         with:
           command: release-pr
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+
+      # Publishing needs no human step: the release pull request merges once its required checks
+      # pass (D53). Rebase keeps its one commit, as squash merges are disabled on the repository.
+      - name: Merge the release pull request once CI passes
+        if: ${{ steps.release-plz.outputs.pr != '' && steps.release-plz.outputs.pr != '{}' }}
+        run: gh pr merge --auto --rebase "${{ fromJSON(steps.release-plz.outputs.pr).number }}"
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+          GH_REPO: ${{ github.repository }}

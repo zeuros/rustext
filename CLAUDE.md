@@ -22,9 +22,10 @@ Start here, in this order:
 - Screenshots without touching the desktop: run the demo on a private Xvfb
   (`scripts/screenshot.sh <out.png> [demo args…]`), then read the PNG.
 - Widget tests use `egui_kittest` (headless, no GPU).
-- Releases (D36): release-plz keeps a release pull request open on `main`; merging it publishes the
-  crates to crates.io and tags `vX.Y.Z`. The bump comes from conventional commits, so mark breaking
-  API changes with `feat!:` or a `BREAKING CHANGE:` footer.
+- Releases (D36, D53): release-plz opens a release pull request on `main` that merges itself once
+  CI passes, publishing the crates to crates.io and tagging `vX.Y.Z`; Renovate's dependency updates
+  merge themselves too. The bump comes from conventional commits, so mark breaking API changes
+  with `feat!:` or a `BREAKING CHANGE:` footer before pushing.
 
 ## Layout
 

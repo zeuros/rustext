@@ -1,7 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", ":dependencyDashboard"],
   "schedule": ["before 6am on monday"],
+  "timezone": "Europe/Paris",
+  "automerge": true,
+  "platformAutomerge": true,
   "packageRules": [
     {
       "matchManagers": ["cargo"],
@@ -9,9 +12,12 @@
       "groupName": "cargo minor and patch"
     },
     {
+      "description": "egui's types are in rustext-egui's API: a new egui minor or major is a breaking release (D53).",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["egui", "eframe", "egui_kittest"],
-      "groupName": "egui"
+      "matchUpdateTypes": ["minor", "major"],
+      "groupName": "egui",
+      "commitMessagePrefix": "feat(deps)!:"
     },
     {
       "matchManagers": ["github-actions"],

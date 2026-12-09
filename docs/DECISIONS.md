@@ -538,13 +538,13 @@ opens the updates.
   one `vX.Y.Z` tag: the crates are used together, and a host pins them together.
 - release-plz opens a release pull request on each push to `main`, the bump read from the
   conventional commits (`feat!` / `BREAKING CHANGE` breaking) and checked by `cargo-semver-checks`;
-  merging it publishes in dependency order, tags, and creates the release with `CHANGELOG.md`'s
+  it merges itself once CI passes (D53), which publishes in dependency order, tags, and creates the release with `CHANGELOG.md`'s
   entry. `playground.yml` then adds the six playground binaries to that release, after checking
   that the tag matches the workspace version.
 - The `CARGO_REGISTRY_TOKEN` secret publishes to crates.io; `RELEASE_PLZ_TOKEN` replaces
   `GITHUB_TOKEN` so the release pull request runs CI and the tag starts `playground.yml`.
-- The release pull request's own CI run is the release's test: `ci.yml` skips its merge commit
-  (the merge changes nothing else), and publishing skips cargo's rebuild of each crate
+- The release pull request's own CI run is the release's test: `ci.yml` skips its rebased commit
+  on `main` (`chore: release v…`, the same tree), and publishing skips cargo's rebuild of each crate
   (`publish_no_verify`). The cost: a package missing a file it builds from would reach crates.io.
   No published crate includes a file from outside its directory.
 
@@ -844,6 +844,25 @@ lines it came from, drawn by an egui widget:
   source or task toggles) and has to follow egui's releases, while GitCraft builds against its
   egui fork (D37).
 - Math, Mermaid and inline HTML are left out; inline HTML shows as its text.
+
+## D53. Dependency updates and releases merge themselves
+
+Renovate opens the dependency updates and release-plz the release pull request; both merge on
+their own once CI passes, so a dependency update reaches crates.io without a manual step.
+
+- Renovate runs Monday mornings (Europe/Paris) with grouped pull requests: cargo minor and patch,
+  egui, GitHub Actions. `automerge` uses GitHub's auto-merge, so a red CI leaves the pull request
+  open for a fix.
+- egui's types are in rustext-egui's API, so an egui minor or major update is committed as
+  `feat(deps)!:` and released as a new rustext minor version (0.x). No other dependency is in the
+  public API (regex 1.x aside), so their updates are patch releases.
+- `release-plz.yml` turns on auto-merge (rebase) for the release pull request it opens: every
+  merge to `main` is published after one CI run, so a breaking change is marked (`feat!` /
+  `BREAKING CHANGE:`) before it is merged; `cargo-semver-checks` catches most unmarked ones.
+- GitHub's auto-merge only waits for required checks: `main` needs `lint` and the three `test`
+  jobs required (repository settings), or the pull requests would merge before CI ends.
+- An update that only moves `Cargo.lock` publishes nothing: dependents resolve their own versions.
+- Rejected: Dependabot next to Renovate (two bots opening the same updates).
 
 ## Inspiration (read their code, don't copy it)
 
