@@ -14,11 +14,11 @@ env:
   # Backtraces keep line numbers; dropping the rest of the debug info speeds up compiling and linking.
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
-# Every job skips the merge of a release pull request: that pull request only bumps versions and
-# CHANGELOG.md, and its own run already tested the merged tree.
+# Every job skips the rebased commit of a release pull request: it only bumps versions and
+# CHANGELOG.md, and the pull request's own run already tested that tree.
 jobs:
   lint:
-    if: ${{ !contains(github.event.head_commit.message, '/release-plz-') }}
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}
     runs-on: ubuntu-latest
 
     steps:
@@ -53,7 +53,7 @@ jobs:
         run: scripts/grammar_features.sh
 
   test:
-    if: ${{ !contains(github.event.head_commit.message, '/release-plz-') }}
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}
     strategy:
       fail-fast: false
       matrix:
