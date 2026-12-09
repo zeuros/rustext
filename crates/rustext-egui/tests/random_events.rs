@@ -90,11 +90,42 @@ fn random_config(random: &mut Random) -> ViewConfig {
     }
 }
 
+// The cases are split over several tests so nextest runs them in parallel.
 #[test]
+fn random_input_never_panics_and_keeps_selections_valid_cases_0_to_9() {
+    run_cases(0..10);
+}
+
+#[test]
+fn random_input_never_panics_and_keeps_selections_valid_cases_10_to_19() {
+    run_cases(10..20);
+}
+
+#[test]
+fn random_input_never_panics_and_keeps_selections_valid_cases_20_to_29() {
+    run_cases(20..30);
+}
+
+#[test]
+fn random_input_never_panics_and_keeps_selections_valid_cases_30_to_39() {
+    run_cases(30..40);
+}
+
+#[test]
+fn random_input_never_panics_and_keeps_selections_valid_cases_40_to_49() {
+    run_cases(40..50);
+}
+
+#[test]
+fn random_input_never_panics_and_keeps_selections_valid_cases_50_to_59() {
+    run_cases(50..60);
+}
+
+/// Each case has its own seed, so a failing case reproduces on its own.
 #[expect(clippy::too_many_lines, reason = "predates the complexity lints (D28)")]
-fn random_input_never_panics_and_keeps_selections_valid() {
-    let mut random = Random(0xfeed_face_dead_beef);
-    for case in 0..60 {
+fn run_cases(cases: std::ops::Range<u64>) {
+    for case in cases {
+        let mut random = Random(0xfeed_face_dead_beef_u64.wrapping_add(case.wrapping_mul(0x9e37_79b9_7f4a_7c15)));
         let content: String = (0..random.next(30)).map(|_| PIECES[random.next(PIECES.len())]).collect();
         let fixture = Fixture {
             state: EditorState::new(&content),
