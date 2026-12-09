@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# rustext-egui with the `storytold-egui` feature, built against storytold's egui fork at the
-# revision GitCraft patches in. Keep EGUI_FORK_REV equal to GitCraft's `[patch.crates-io]`.
+# rustext-egui with the `storytold-egui` feature, built against storytold's egui fork at a
+# revision of its `next` branch, the one gitgud patches in.
 # The patch only lives on this command line: Cargo.lock and the published crates keep stock egui.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 EGUI_FORK_URL=https://github.com/storytold/egui.git
-EGUI_FORK_REV=62857d6f400d3cea47499beed15df2c0d4548493
+EGUI_FORK_REV=bd82e12ec30c9b4cbfbf5f89a99b3ba1532cf2bf
 
 patches=()
 for crate in ecolor emath epaint epaint_default_fonts egui; do
