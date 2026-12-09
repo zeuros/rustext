@@ -34,6 +34,9 @@ version_group = "rustext"
 [[package]]
 name = "rustext-egui"
 version_group = "rustext"
+# The 0.2.x baseline on crates.io has the removed `storytold-egui` feature, which only builds
+# against an egui fork, so cargo-semver-checks cannot build it. Remove this line once 0.3.0 is out.
+semver_check = false
 changelog_update = true
 changelog_path = "CHANGELOG.md"
 changelog_include = ["rustext-core", "rustext-syntax", "rustext-diff", "rustext-lsp", "rustext-workspace"]

@@ -18,7 +18,7 @@ env:
 # CHANGELOG.md, and the pull request's own run already tested that tree.
 jobs:
   lint:
-    if: ${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}"
     runs-on: ubuntu-latest
 
     steps:
@@ -53,7 +53,7 @@ jobs:
         run: scripts/grammar_features.sh
 
   test:
-    if: ${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore: release v') }}"
     strategy:
       fail-fast: false
       matrix:
