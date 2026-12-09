@@ -1,5 +1,11 @@
 # rustext
 
+[![CI](https://github.com/zeuros/rustext/actions/workflows/ci.yml/badge.svg)](https://github.com/zeuros/rustext/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/rustext-egui.svg)](https://crates.io/crates/rustext-egui)
+[![docs.rs](https://img.shields.io/docsrs/rustext-egui)](https://docs.rs/rustext-egui)
+[![MSRV](https://img.shields.io/badge/rustc-1.90+-blue.svg)](Cargo.toml)
+[![License: GPL-3.0-or-later](https://img.shields.io/crates/l/rustext-egui.svg)](LICENSE)
+
 A code editor and diff editor in Rust, with Monaco's feature set and without its design
 mistakes. Built to replace Monaco in [gitgud](https://github.com/zeuros/gitgud) when it moves
 to full Rust.
