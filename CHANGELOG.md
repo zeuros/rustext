@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/zeuros/rustext/compare/v0.2.2...v0.4.0) - 2026-12-09
+
+Follows 0.2.2: the 0.3.x releases, built on stock egui only, are yanked.
+
+### Changed
+
+- the `storytold-egui` feature and the `gitgud_dark` / `gitgud_light` themes of 0.2.x are back
+- CI checks rustext-egui against the latest commit of storytold's egui fork
+
 ## [0.2.2](https://github.com/zeuros/rustext/compare/v0.2.1...v0.2.2) - 2026-12-09
 
 ### Fixed
