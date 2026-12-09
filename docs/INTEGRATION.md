@@ -1,12 +1,12 @@
-# Replacing Monaco in gitgud
+# Integrating rustext in an application
 
-Each Monaco use in gitgud (`src/app/components/monaco-editor-view`, `merge-editor`,
-`services/file-diff-panel.service.ts`) and what replaces it in rustext. Snippets are what a
-Rust gitgud would write; they compile against the current API.
+What a host application (a Git client is the running example) writes for each part of the editor,
+with the Monaco API it replaces for those moving from Monaco. The snippets compile against the
+current API (`crates/rustext-egui/tests/integration_snippets.rs`).
 
 ## The diff panel
 
-gitgud: `editor.createDiffEditor(...)`, `setModel({original, modified})`, view types
+Monaco: `editor.createDiffEditor(...)`, `setModel({original, modified})`, view types
 `split` / `inline` / `hunk` through `renderSideBySide` and `hideUnchangedRegions`.
 
 ```rust
@@ -17,7 +17,7 @@ use rustext_egui::{DiffDocument, DiffEditor, DiffViewConfig, DiffViewMode, Edito
 let mut document = DiffDocument::new(&index_content, &working_tree_content);
 document.go_to_change(true); // "the diff opens scrolled to the first change"
 
-// gitgud's view types:
+// Split, inline and hunks-only views:
 let split = DiffViewConfig { mode: DiffViewMode::SideBySide, ..DiffViewConfig::default() };
 let inline = DiffViewConfig { mode: DiffViewMode::Inline, ..DiffViewConfig::default() };
 let hunk = DiffViewConfig { collapse_unchanged: Some(CollapseOptions::default()), ..split.clone() };
@@ -28,7 +28,7 @@ let response = DiffEditor::new(&mut document, &split, &view_config, &theme, &key
     .show(ui);
 ```
 
-- gitgud's options map to `ViewConfig`: `readOnly` is the default for the old side
+- Monaco's options map to `ViewConfig`: `readOnly` is the default for the old side
   (`DiffViewConfig::old_editable` for the other), `minimap: {enabled: false}` is the default
   (`ViewConfig::minimap`), `glyphMargin` is `CodeEditor::glyph_margin`, `renderLineHighlight`
   is `ViewConfig::current_line_highlight`, `colorDecorators` doesn't exist.
@@ -41,14 +41,13 @@ let response = DiffEditor::new(&mut document, &split, &view_config, &theme, &key
   (D41), which fails when the texts no longer match it. The picked lines, numbered as that patch
   prints them (hunk index, line indices in its body), come from
   `rustext_diff::git_hunk_picks(&patch, &document.selected_lines())` (D42).
-- The `\r` → `␍` hack is gone: a CRLF ↔ LF change is a change in the diff itself, and
+- No `\r` → `␍` replacement is needed: a CRLF ↔ LF change is a change in the diff itself, and
   `ViewConfig::show_carriage_returns` marks the `\r` of CRLF lines with a small `CR`.
 
 ## Staging, unstaging and discarding lines and hunks
 
-gitgud: `monaco-patch-builder.ts` (`buildZeroContextPatch`, `stageHunk`, `unstageHunk`) then
-`git apply --cached --unidiff-zero --allow-overlap -` (stage), `-R --cached` (unstage), `-R`
-(discard).
+The patch is applied with `git apply --cached --unidiff-zero --allow-overlap -` (stage),
+`-R --cached` (unstage), `-R` (discard).
 
 ```rust
 use rustext_diff::{LineSelection, PatchDirection, build_patch};
@@ -61,7 +60,7 @@ let hunk_selection = document.hunk_at_cursor().map(|hunk| LineSelection::hunk(do
 
 let direction = PatchDirection::Stage; // PatchDirection::Revert for unstage and discard
 if let Some(patch) = build_patch(document.diff(), document.old.text(), document.new.text(), &selection, direction, &file_path) {
-    // Same commands as gitgud today:
+    // Apply it with:
     // stage:   git apply --cached --unidiff-zero --allow-overlap -
     // unstage: git apply -R --cached --unidiff-zero --allow-overlap -
     // discard: git apply -R --unidiff-zero --allow-overlap -
@@ -69,7 +68,7 @@ if let Some(patch) = build_patch(document.diff(), document.old.text(), document.
 ```
 
 One rule covers every hunk shape (DECISIONS D18), including staging a deletion selected in
-the new side, which gitgud's builder skips. `crates/rustext-diff/tests/git_apply.rs` applies
+the new side. `crates/rustext-diff/tests/git_apply.rs` applies
 every selection of nine text pairs with the real git.
 
 ### Actions on each hunk
@@ -90,7 +89,7 @@ if let Some(action) = response.hunk_action {
 
 ## Context menu on the diff
 
-gitgud: `MonacoDiffRightClickActionsService` adds actions to Monaco's context menu.
+Monaco: actions added to the editor's context menu.
 
 ```rust
 let response = DiffEditor::new(/* … */).show(ui);
@@ -109,8 +108,8 @@ response.new.response.context_menu(|ui| {
 
 ## Blame
 
-gitgud: a decorations collection with `isWholeLine`, `className: 'blame-shaded'`,
-`marginClassName`, and `onMouseDown` on `MouseTarget.GUTTER_LINE_NUMBERS` to select the commit.
+Monaco: a decorations collection with `isWholeLine`, `className`, `marginClassName`, and
+`onMouseDown` on `MouseTarget.GUTTER_LINE_NUMBERS` to select the commit.
 
 ```rust
 use rustext_core::decoration::{Decoration, DecorationKind};
@@ -147,7 +146,7 @@ match response.clicked_code_lens.map(|index| lenses[index].label.as_str()) {
 ```
 
 The language server's lenses ("3 implementations", "▶ Run") show after these. Those that
-list places open the references list themselves; the others come back as a command for gitgud
+list places open the references list themselves; the others come back as a command for the host
 to run or ignore:
 
 ```rust
@@ -158,8 +157,8 @@ if let Some(command) = response.service_command {
 
 ## The merge editor
 
-gitgud: mismerge with `git show :1:/:2:/:3:` contents, "Save and mark resolved" (write the
-center, `git add`), "keep left / right" (`git checkout --ours/--theirs`).
+The three inputs are `git show :1:/:2:/:3:`; "Save and mark resolved" writes the result and
+runs `git add`.
 
 ```rust
 use rustext_egui::{MergeDocument, MergeEditor};
@@ -194,24 +193,24 @@ let mut document = MergeDocument::with_regions(marked.input, marked.regions);
 ```
 `rustext_diff::merge::text_with_conflict_markers` writes git's `<<<<<<<` form when needed.
 
-Conflicts can also be resolved line by line, as GitCraft's merge tool does: a check box in front
+Conflicts can also be resolved line by line: a check box in front
 of each conflict line of both inputs, or from code
 `document.pick_line(region_index, MergeSide::Theirs, line_index, true)`; the region becomes
 ours' picked lines then theirs' (D45).
 
 ## Themes
 
-gitgud: `defineTheme('gitgud-light' | 'gitgud-dark', …)` and a global `setTheme`.
+Monaco: `defineTheme(…)` and a global `setTheme`. Themes are values here:
 
 ```rust
-let theme = if dark { EditorTheme::gitgud_dark() } else { EditorTheme::gitgud_light() };
+let theme = if dark { EditorTheme::orchid_dark() } else { EditorTheme::orchid_light() };
 let syntax_theme = if dark { SyntaxTheme::dark_modern() } else { SyntaxTheme::light_modern() };
 highlighter.set_theme(syntax_theme); // per highlighter: no global theme
 ```
 
 ## Languages
 
-gitgud: `detectLang(path)` and Monaco's built-in Monarch grammars.
+Monaco: language ids and its built-in Monarch grammars.
 
 ```rust
 let languages = LanguageRegistry::new(); // once, share by clone
@@ -221,7 +220,7 @@ let highlighter = SyntaxHighlighter::new(&languages, language, syntax_theme);
 ```
 
 With a language server (`rustext_lsp::LspServices`), go to definition and references can
-land in another file: the editor shows one document, so it asks gitgud to open it.
+land in another file: the editor shows one document, so it asks the host to open it.
 
 ```rust
 let response = CodeEditor::new(&mut state, &mut view, &view_config, &theme, &keymap)
@@ -263,10 +262,9 @@ merge_document.result_view.open_find(&merge_document.result, shows_replace); // 
 
 `close_find` (on `EditorView` and `DiffDocument`) closes it, as Escape does.
 
-## Still to do on the gitgud side
+## Left to the host
 
-- Binary and image files: keep gitgud's checks (NUL in the first 8000 bytes, size limits)
-  before creating a `DiffDocument`.
-- Undo of git actions, file watching, and the rest of gitgud are unrelated to the editor.
-- A "multi-file diff" (Monaco's `createMultiFileDiffEditor`) is not implemented; gitgud
-  shows one file at a time today.
+- Binary and image files: check them (NUL in the first 8000 bytes, size limits) before creating
+  a `DiffDocument`.
+- A "multi-file diff" (Monaco's `createMultiFileDiffEditor`) is not implemented: show one
+  `DiffEditor` per file.

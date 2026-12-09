@@ -1,5 +1,5 @@
-//! The playground's diff page: a `DiffEditor` with its options, and the patch gitgud would
-//! apply to stage the selected lines.
+//! The playground's diff page: a `DiffEditor` with its options, and the patch a Git client
+//! would apply to stage the selected lines.
 
 use eframe::egui;
 use rustext_diff::{CollapseOptions, PatchDirection, build_patch};

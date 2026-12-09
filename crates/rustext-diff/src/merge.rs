@@ -45,7 +45,7 @@ pub enum MergeSide {
 }
 
 /// Lines picked in a region, one flag per line of each side: the region becomes the picked
-/// lines of ours, then the picked lines of theirs, each in their order (GitCraft's check box
+/// lines of ours, then the picked lines of theirs, each in their order (a check box
 /// per line). Nothing picked makes the region empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct LinePicks {

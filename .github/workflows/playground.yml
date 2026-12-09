@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04 # oldest supported glibc (2.35), as in gitgud's release
+          - os: ubuntu-22.04 # oldest supported glibc (2.35)
             target: x86_64-unknown-linux-gnu
           - os: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu

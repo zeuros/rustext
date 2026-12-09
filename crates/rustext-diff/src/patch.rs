@@ -1,5 +1,5 @@
 //! Patches of selected lines, for staging, unstaging and discarding parts of a diff with
-//! `git apply --unidiff-zero` (gitgud's "stage this line / hunk").
+//! `git apply --unidiff-zero` (a Git client's "stage this line / hunk").
 //!
 //! One rule covers every case (pure insertions, deletions, replacements of any size):
 //! - `Stage` (applied forward to the old side, `git apply --cached`): selected removed and added

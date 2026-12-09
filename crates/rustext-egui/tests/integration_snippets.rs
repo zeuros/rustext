@@ -1,4 +1,4 @@
-//! The snippets of `docs/GITGUD_INTEGRATION.md`, compiled and run for a frame, so the guide
+//! The snippets of `docs/INTEGRATION.md`, compiled and run for a frame, so the guide
 //! stays true to the API.
 
 use egui::Vec2;
@@ -13,7 +13,7 @@ use rustext_egui::{
 };
 use rustext_syntax::{LanguageRegistry, SyntaxHighlighter, SyntaxTheme};
 
-struct Gitgud {
+struct Host {
     diff: DiffDocument,
     merge: MergeDocument,
     blame_state: EditorState,
@@ -41,31 +41,30 @@ fn integration_guide_snippets_work() {
 
     let mut diff = DiffDocument::new("fn a() {}\nfn b() {}\n", "fn a() {}\nfn c() {}\n");
     diff.go_to_change(true);
-    let gitgud = Gitgud {
+    let host = Host {
         diff,
         merge: MergeDocument::new("x\n", "ours\n", "theirs\n"),
         blame_state: EditorState::new("line one\nline two\n"),
         blame_view: EditorView::default(),
         view_config: ViewConfig::default(),
-        theme: EditorTheme::gitgud_dark(),
+        theme: EditorTheme::orchid_dark(),
         keymap: Keymap::vscode(),
         old_highlighter: highlighter(),
         new_highlighter: highlighter(),
         patches: Vec::new(),
     };
     let mut harness = Harness::builder().with_size(Vec2::new(1200.0, 900.0)).build_ui_state(
-        |ui, gitgud: &mut Gitgud| {
+        |ui, host: &mut Host| {
             let split =
                 DiffViewConfig { mode: DiffViewMode::SideBySide, inline_below_width: 0.0, ..DiffViewConfig::default() };
             let hunk = DiffViewConfig { collapse_unchanged: Some(CollapseOptions::default()), ..split.clone() };
             ui.allocate_ui(Vec2::new(1200.0, 300.0), |ui| {
-                let response =
-                    DiffEditor::new(&mut gitgud.diff, &hunk, &gitgud.view_config, &gitgud.theme, &gitgud.keymap)
-                        .stylers(&mut gitgud.old_highlighter, &mut gitgud.new_highlighter)
-                        .hunk_actions(&["Stage hunk", "Discard"])
-                        .show(ui);
+                let response = DiffEditor::new(&mut host.diff, &hunk, &host.view_config, &host.theme, &host.keymap)
+                    .stylers(&mut host.old_highlighter, &mut host.new_highlighter)
+                    .hunk_actions(&["Stage hunk", "Discard"])
+                    .show(ui);
                 if let Some(action) = response.hunk_action {
-                    let selection = LineSelection::hunk(gitgud.diff.diff(), action.hunk_index);
+                    let selection = LineSelection::hunk(host.diff.diff(), action.hunk_index);
                     let direction =
                         if action.action_index == 0 { PatchDirection::Stage } else { PatchDirection::Revert };
                     assert!(!selection.new_lines.is_empty() || action.new.is_empty(), "{direction:?}");
@@ -77,12 +76,12 @@ fn integration_guide_snippets_work() {
                 });
             });
 
-            let selection = gitgud
+            let selection = host
                 .diff
                 .hunk_at_cursor()
-                .map(|index| LineSelection::hunk(gitgud.diff.diff(), index))
+                .map(|index| LineSelection::hunk(host.diff.diff(), index))
                 .unwrap_or_default();
-            let document = &gitgud.diff;
+            let document = &host.diff;
             if let Some(patch) = build_patch(
                 document.diff(),
                 document.old.text(),
@@ -91,10 +90,10 @@ fn integration_guide_snippets_work() {
                 PatchDirection::Stage,
                 "src/main.rs",
             ) {
-                gitgud.patches.push(patch);
+                host.patches.push(patch);
             }
 
-            let text = gitgud.blame_state.text().clone();
+            let text = host.blame_state.text().clone();
             let blame = vec![
                 Decoration::lines(&text, 0, 0, DecorationKind::WholeLineBackground(Rgba::hex(0x303030))),
                 Decoration::lines(&text, 0, 0, DecorationKind::Glyph(Rgba::hex(0x3794ff)))
@@ -102,11 +101,11 @@ fn integration_guide_snippets_work() {
             ];
             ui.allocate_ui(Vec2::new(1200.0, 200.0), |ui| {
                 let response = CodeEditor::new(
-                    &mut gitgud.blame_state,
-                    &mut gitgud.blame_view,
-                    &gitgud.view_config,
-                    &gitgud.theme,
-                    &gitgud.keymap,
+                    &mut host.blame_state,
+                    &mut host.blame_view,
+                    &host.view_config,
+                    &host.theme,
+                    &host.keymap,
                 )
                 .decorations(&blame)
                 .glyph_margin(true)
@@ -116,22 +115,22 @@ fn integration_guide_snippets_work() {
             });
 
             ui.allocate_ui(Vec2::new(1200.0, 350.0), |ui| {
-                let response = MergeEditor::new(&mut gitgud.merge, &gitgud.view_config, &gitgud.theme, &gitgud.keymap)
+                let response = MergeEditor::new(&mut host.merge, &host.view_config, &host.theme, &host.keymap)
                     .labels("Ours: HEAD (main)", "Theirs: feature")
                     .show(ui);
                 if let Some(_conflict) = response.clicked_note {}
             });
         },
-        gitgud,
+        host,
     );
     harness.run();
 
-    let gitgud = harness.state();
+    let host = harness.state();
     // The cursor went to the first change, which is the hunk staged.
     assert_eq!(
-        gitgud.patches.last().map(String::as_str),
+        host.patches.last().map(String::as_str),
         Some("--- a/src/main.rs\n+++ b/src/main.rs\n@@ -2 +2 @@\n-fn b() {}\n+fn c() {}\n")
     );
-    assert_eq!(gitgud.merge.unresolved_conflict_count(), 1);
-    assert_eq!(gitgud.merge.revision(), 0);
+    assert_eq!(host.merge.unresolved_conflict_count(), 1);
+    assert_eq!(host.merge.revision(), 0);
 }

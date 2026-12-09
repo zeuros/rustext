@@ -32,7 +32,7 @@ two-face = { version = "0.5", default-features = false, features = ["syntect-def
 imara-diff = "0.2"
 lsp-types = "0.97"
 nucleo-matcher = "0.3"
-# No egui feature by default: the host (GitCraft) picks its fonts and backends (D38).
+# No egui feature by default: the host picks its fonts and backends (D38).
 egui = { version = "0.37", default-features = false }
 eframe = "0.37"
 rfd = "0.18"

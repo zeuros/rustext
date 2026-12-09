@@ -32,8 +32,8 @@ pub enum NewLineEnding {
     /// The text's line ending (its first line break), `when_none` while it has no line break:
     /// a new or one-line file.
     FromText { when_none: LineEnding },
-    /// Always this one, whatever the text uses (a host preference such as GitCraft's
-    /// `editorEol`).
+    /// Always this one, whatever the text uses (a host preference for new
+    /// line endings).
     Fixed(LineEnding),
 }
 

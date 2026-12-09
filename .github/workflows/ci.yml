@@ -17,27 +17,6 @@ env:
 # Every job skips the merge of a release pull request: that pull request only bumps versions and
 # CHANGELOG.md, and its own run already tested the merged tree.
 jobs:
-  changes:
-    if: ${{ !contains(github.event.head_commit.message, '/release-plz-') }}
-    runs-on: ubuntu-latest
-    outputs:
-      egui: ${{ steps.filter.outputs.egui }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dorny/paths-filter@v4
-        id: filter
-        with:
-          # Only rustext-egui's own code meets the egui fork: a change elsewhere that builds
-          # against stock egui builds against the fork too.
-          filters: |
-            egui:
-              - crates/rustext-egui/**
-              - Cargo.toml
-              - Cargo.lock
-              - scripts/check_egui_fork.sh
-              - .github/workflows/ci.yml
-
   lint:
     if: ${{ !contains(github.event.head_commit.message, '/release-plz-') }}
     runs-on: ubuntu-latest
@@ -72,28 +51,6 @@ jobs:
 
       - name: Tree-sitter grammars chosen by the host, syntect alone still works
         run: scripts/grammar_features.sh
-
-  # GitCraft builds rustext-egui against storytold's egui fork, with the storytold-egui feature.
-  egui-fork:
-    needs: changes
-    if: ${{ needs.changes.outputs.egui == 'true' }}
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
-      - uses: Swatinem/rust-cache@v2
-
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: nextest
-
-      - name: rustext-egui against the egui fork
-        run: scripts/check_egui_fork.sh
 
   test:
     if: ${{ !contains(github.event.head_commit.message, '/release-plz-') }}

@@ -1,6 +1,5 @@
 //! The merge editor: "ours" and "theirs" side by side with aligned rows, the editable result
-//! below, and accept actions per conflict or per line (VS Code's merge editor, gitgud's and
-//! GitCraft's conflict views). The model is `rustext_diff::merge`.
+//! below, and accept actions per conflict or per line (as in VS Code's merge editor). The model is `rustext_diff::merge`.
 
 mod region_text;
 mod scroll;

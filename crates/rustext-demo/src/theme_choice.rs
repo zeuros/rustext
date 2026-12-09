@@ -8,27 +8,27 @@ use rustext_syntax::SyntaxTheme;
 pub enum ThemeChoice {
     Dark,
     Light,
-    GitgudDark,
-    GitgudLight,
+    OrchidDark,
+    OrchidLight,
 }
 
 impl ThemeChoice {
     const ALL: [ThemeChoice; 4] =
-        [ThemeChoice::Dark, ThemeChoice::Light, ThemeChoice::GitgudDark, ThemeChoice::GitgudLight];
+        [ThemeChoice::Dark, ThemeChoice::Light, ThemeChoice::OrchidDark, ThemeChoice::OrchidLight];
 
     fn label(self) -> &'static str {
         match self {
             ThemeChoice::Dark => "Dark",
             ThemeChoice::Light => "Light",
-            ThemeChoice::GitgudDark => "Gitgud dark",
-            ThemeChoice::GitgudLight => "Gitgud light",
+            ThemeChoice::OrchidDark => "Orchid dark",
+            ThemeChoice::OrchidLight => "Orchid light",
         }
     }
 
     pub fn syntax_theme(self) -> SyntaxTheme {
         match self {
-            ThemeChoice::Dark | ThemeChoice::GitgudDark => SyntaxTheme::dark_modern(),
-            ThemeChoice::Light | ThemeChoice::GitgudLight => SyntaxTheme::light_modern(),
+            ThemeChoice::Dark | ThemeChoice::OrchidDark => SyntaxTheme::dark_modern(),
+            ThemeChoice::Light | ThemeChoice::OrchidLight => SyntaxTheme::light_modern(),
         }
     }
 
@@ -36,8 +36,8 @@ impl ThemeChoice {
         match self {
             ThemeChoice::Dark => EditorTheme::dark(),
             ThemeChoice::Light => EditorTheme::light(),
-            ThemeChoice::GitgudDark => EditorTheme::gitgud_dark(),
-            ThemeChoice::GitgudLight => EditorTheme::gitgud_light(),
+            ThemeChoice::OrchidDark => EditorTheme::orchid_dark(),
+            ThemeChoice::OrchidLight => EditorTheme::orchid_light(),
         }
     }
 

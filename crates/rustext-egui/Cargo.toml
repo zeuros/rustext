@@ -10,11 +10,6 @@ keywords.workspace = true
 categories.workspace = true
 rust-version.workspace = true
 
-[features]
-# Build against storytold's egui fork (GitCraft's egui), whose `IMEOutput` names its owner and
-# context generation. Only with that fork patched in: stock egui does not compile with it.
-storytold-egui = []
-
 [dependencies]
 rustext-core.workspace = true
 rustext-diff.workspace = true

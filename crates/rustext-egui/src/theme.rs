@@ -162,8 +162,8 @@ impl EditorTheme {
         }
     }
 
-    /// Gitgud's light theme (`gitgud-light` in its `monaco-utils.ts`).
-    pub fn gitgud_light() -> Self {
+    /// A lavender light theme with orchid line numbers and soft diff colors.
+    pub fn orchid_light() -> Self {
         Self {
             background: hex(0xf8f6fc),
             gutter_background: hex(0xf8f6fc),
@@ -178,8 +178,8 @@ impl EditorTheme {
         }
     }
 
-    /// Gitgud's dark theme (`gitgud-dark` in its `monaco-utils.ts`).
-    pub fn gitgud_dark() -> Self {
+    /// A blue-grey dark theme with orchid line numbers and muted diff colors.
+    pub fn orchid_dark() -> Self {
         Self {
             background: hex(0x1c1e23),
             gutter_background: hex(0x1c1e23),

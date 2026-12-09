@@ -5,10 +5,9 @@ When a decision is changed, edit it in place and say why the new choice is bette
 
 ## D1. Goal and scope
 
-A code editor and diff editor component in Rust, as good as Monaco for what gitgud needs
-(diff view, staging hunks and lines, blame, merge editor), then for general editing.
-Gitgud is meant to move from Tauri + Angular + Monaco to full Rust, so the editor is a
-native widget, not a web view.
+A general-purpose code editor and diff editor component in Rust, as good as Monaco: general
+editing, and what a Git client needs (diff view, staging hunks and lines, blame, merge editor).
+It is a native widget for any egui application, not a web view.
 
 ## D2. Workspace layout: a UI-agnostic core, thin UI crates
 
@@ -33,8 +32,7 @@ The UI crate turns state into shapes and input events into commands. A second UI
 - Rejected for now: **gpui** (Zed's, best text quality, but its API follows Zed's needs and
   changes often), **iced** (Elm architecture is nice but custom text rendering is harder),
   **floem** (Lapce's, smaller community), **Tauri + web**: that is what we leave.
-- This is the decision most likely to be revisited when gitgud's own toolkit is chosen;
-  D2 keeps it cheap.
+- This is the decision most likely to be revisited; D2 keeps it cheap.
 
 ## D4. Text storage: `ropey` 1.x behind our own `Text` type
 
@@ -49,7 +47,7 @@ The UI crate turns state into shapes and input events into commands. A second UI
 ## D5. Coordinates: 0-based lines, columns in chars, line endings kept as they are
 
 Monaco: 1-based lines and columns, columns counted in UTF-16 code units, `\r\n` normalized
-away on load (gitgud had to replace `\r` with `␍` to see them).
+away on load (hosts replace `\r` with `␍` to see them).
 
 Here:
 - `Position { line, column }`, both **0-based**; `column` counts Unicode scalar values (`char`).
@@ -179,7 +177,7 @@ tabs and ligatures are placed right. Monospace is not assumed in the core.
 
 ## D16. Licensing
 
-GPL-3.0-or-later like gitgud, so code can move between the two freely. Easy to relicense
+GPL-3.0-or-later. Easy to relicense
 while the author is the only contributor.
 
 ## D17. Editors paint display rows, not lines
@@ -199,8 +197,8 @@ Without a layout it is one row per line.
 
 ## D18. Partial staging: one rule for every hunk shape
 
-Gitgud's patch builder had five cases (pure insertion, pure deletion, equal and unequal line
-counts…), and could not stage a deletion selected in the new side. `rustext_diff::patch` uses
+A typical Monaco-based patch builder has five cases (pure insertion, pure deletion, equal and unequal line
+counts…), and cannot stage a deletion selected in the new side. `rustext_diff::patch` uses
 the rule GitHub Desktop uses: for staging, unselected removed lines become context and
 unselected added lines are dropped; for reverting (unstage / discard, `apply -R`), the other
 way round. `tests/git_apply.rs` applies every subset of changed lines of nine text pairs with
@@ -339,7 +337,7 @@ Both come from Helix's authors and are published as standalone crates.
 `CodeEditor::code_lenses(&[CodeLens { line, label }])` puts a row above each line with
 lenses, its labels aligned with the line's indentation. A click sets
 `EditorResponse::clicked_code_lens` to the lens's index in that slice; the application runs
-what it means (gitgud: stage a hunk, show a commit). No command ids, no resolve step: Monaco's
+what it means (a Git client: stage a hunk, show a commit). No command ids, no resolve step: Monaco's
 `CodeLensProvider` returns command ids to look up in a global registry (D8).
 
 - The lens row is `RowContent::CodeLens(line)` in the editor's own layout (folds, wraps), so
@@ -363,7 +361,7 @@ what it means (gitgud: stage a hunk, show a commit). No command ids, no resolve 
 `definition` and `references` answer `Location { document: Option<String>, range }`:
 `None` is the edited document, `Some` another one, named as the services name it (the LSP
 client: its file URI). The editor shows one document, so going to another one ends as
-`EditorResponse::open_request`; the application opens it (gitgud: in its file view).
+`EditorResponse::open_request`; the application opens it (in its file view, say).
 
 - Ranges are in chars in every document (D5): the LSP client reads another file once per
   answer to convert its UTF-16 columns, and keeps the server's columns when it can't.
@@ -531,8 +529,8 @@ severity's color, as Monaco's markers do).
 ## D36. Releases: crates.io, one shared version, release-plz from conventional commits
 
 The crates are published to crates.io (`rustext-demo` is not), so a version never changes once
-out, GitCraft depends on `rustext-egui = "0.x"` rather than a git revision, and its Dependabot
-opens the updates.
+out, hosts depend on `rustext-egui = "0.x"` rather than a git revision, and their dependency
+bots open the updates.
 
 - One version for every crate (`[workspace.package]`, `version_group` in `release-plz.toml`) and
   one `vX.Y.Z` tag: the crates are used together, and a host pins them together.
@@ -548,29 +546,22 @@ opens the updates.
   (`publish_no_verify`). The cost: a package missing a file it builds from would reach crates.io.
   No published crate includes a file from outside its directory.
 
-## D37. GitCraft's egui fork: a cargo feature, checked in CI against GitCraft's revision
+## D37. Stock egui only
 
-GitCraft ships with storytold's egui fork, patched over egui 0.37. Where the fork's API differs
-from stock egui so that no code compiles against both (its `IMEOutput` gained an owner, a context
-generation and surrounding text, with no constructor stock egui has), rustext-egui uses the
-fork's API behind the `storytold-egui` feature, which GitCraft enables.
+rustext-egui builds against the egui on crates.io and nothing else: no feature for a fork, no fork
+in CI. A widget crate tied to one application's fork would push that fork's API on every host,
+and a feature that only compiles with a `[patch]` can't be semver-checked or built by docs.rs.
 
-- release-plz runs no semver check on rustext-egui: `cargo-semver-checks` builds every feature,
-  and this one cannot build without the fork. The other crates are still checked; a breaking
-  change in rustext-egui must be marked by hand (`feat!` or a `BREAKING CHANGE:` footer).
-- The published crates keep stock egui: crates.io and docs.rs build without the feature, and a
-  `[patch]` never reaches a dependent anyway.
-- `scripts/check_egui_fork.sh` (CI's `egui-fork` job) builds and tests rustext-egui with the
-  feature against the fork, patched on the command line only. Its `EGUI_FORK_REV` follows
-  GitCraft's `[patch.crates-io]`: GitCraft says when the fork moves.
-- The custom editor reports through the fork's `ImeContextTracker`, one per editor in egui's
-  memory, with the cursor's line as surrounding text and the conservative `ImeChangeCause::Other`.
+- The IME descriptor is stock egui's `IMEOutput`: the text area and the cursor rectangle, so the
+  IME window sits at the cursor. Surrounding text for reconversion waits for egui itself.
+- `cargo-semver-checks` covers every crate, rustext-egui included.
+- A new egui minor version is a breaking change of rustext-egui (egui types are in its API), so
+  it ships as a new rustext minor version (D53).
 
 ## D38. rustext-egui turns on no egui feature
 
 The workspace depends on `egui = { version = "0.37", default-features = false }`, and rustext-egui
-asks for no egui feature. The host picks them: GitCraft loads its own fonts (`fonts.rs`,
-`monochrome_emoji_fonts`), and the playground gets `default_fonts` through eframe's defaults.
+asks for no egui feature. The host picks them: an application may load its own fonts, and the playground gets `default_fonts` through eframe's defaults.
 
 - Only rustext-egui's tests turn on `default_fonts`, as a dev-dependency, which never reaches a
   dependent.
@@ -580,8 +571,8 @@ asks for no egui feature. The host picks them: GitCraft loads its own fonts (`fo
 
 ## D39. Tree-sitter grammars are cargo features of rustext-syntax, picked by the host
 
-Each bundled grammar is one compiled C library: GitCraft builds for three platforms with
-`lto = "fat"`, and all 17 would slow its CI and grow its binary. So rustext-syntax has one feature
+Each bundled grammar is one compiled C library: a host building for three platforms with
+`lto = "fat"` would see all 17 slow its CI and grow its binary. So rustext-syntax has one feature
 per grammar (`rust`, `python`, `javascript`, `typescript` (with TSX), `json`, `go`, `c`, `cpp`,
 `bash`, `html`, `css`, `toml`, `yaml`, `java`, `c-sharp`, `ruby`, `lua`) plus `all`, its default.
 
@@ -594,7 +585,7 @@ per grammar (`rust`, `python`, `javascript`, `typescript` (with TSX), `json`, `g
   behind a feature, which keeps one code path.
 - The other rustext crates depend on rustext-syntax with `default-features = false` (in
   `[workspace.dependencies]`), so the host's own rustext-syntax dependency decides: plain
-  `rustext-syntax = "0.1"` gets every grammar, GitCraft lists the ones it wants after
+  `rustext-syntax = "0.1"` gets every grammar, a host lists the ones it wants after
   `default-features = false`. Their tests, and the playground, ask for `all`.
 - The tests that parse need `all`. `scripts/grammar_features.sh` (in `check.sh` and CI) builds
   rustext-syntax without any grammar and runs its tests there, and fails when rustext-egui or
@@ -602,7 +593,7 @@ per grammar (`rust`, `python`, `javascript`, `typescript` (with TSX), `json`, `g
 
 ## D40. A diff document can show the host's diff
 
-GitCraft stages, stashes and reverts through Git's own hunks, so its diff view must show exactly
+A Git client that stages, stashes and reverts through Git's own hunks needs a diff view that must show exactly
 those hunks, or the line numbers it sends to `git apply` stop matching what the user picked.
 `DiffDocument::with_diff(old, new, diff)` and `set_diff(diff)` take the host's `LineDiff`.
 
@@ -638,8 +629,8 @@ those hunks, or the line numbers it sends to `git apply` stop matching what the 
 `rustext_diff::git_hunk_picks(patch, selection)` numbers a `LineSelection` (rustext's form, with
 lines of the old and new texts) in the Git patch `unified_diff` read: one `GitHunkPick` per Git
 hunk with picked lines, holding the hunk's index and the indices of the picked lines in its body.
-That is what a host building its own partial patches from Git's hunks keeps (GitCraft's
-`picked: (usize, Vec<usize>, usize)`).
+That is what a host building its own partial patches from Git's hunks keeps
+(`picked: (usize, Vec<usize>, usize)`, say).
 
 - A body counts every line after the `@@` header, context lines and `\ No newline at end of file`
   lines too, in Git's order: a change's removed lines before its added lines.
@@ -675,7 +666,7 @@ each hunk gets a header row with them, above its first row, on the new side (pad
 on the old side). A click comes back as `DiffResponse::hunk_action`: the action's index, the
 hunk's index, and its old and new `LineRange`s, so the host builds its patch
 (`LineSelection::hunk`, `build_patch`) without looking the hunk up. Monaco has no hunk headers:
-gitgud added its actions to the context menu, a step away from the hunk they act on.
+hosts add their actions to the context menu, a step away from the hunk they act on.
 
 - A header is a code lens row (D25) on the hunk's first new line, the line after it for a
   deletion, so it is painted, hovered and clicked like the other lenses, and a moved block
@@ -689,12 +680,11 @@ gitgud added its actions to the context menu, a step away from the hunk they act
 
 ## D45. Per-line merge picks are a choice beside resolutions
 
-GitCraft's merge tool resolves a conflict line by line, with a check box per line of each side
-(`Pick { a: Vec<bool>, b: Vec<bool> }`). rustext keeps that as `rustext_diff::merge::LinePicks`
+A merge tool can resolve a conflict line by line, with a check box per line of each side. rustext keeps that as `rustext_diff::merge::LinePicks`
 (one flag per line of each side), and `MergeDocument` stores either a `Resolution` or picks per
 region.
 
-- The region becomes ours' picked lines, then theirs', each in their order, as GitCraft writes
+- The region becomes ours' picked lines, then theirs', each in their order, as merge tools write
   it. A picked last line without a line break gets one when a picked line follows it.
 - Nothing picked is a decision: the region becomes empty, and the conflict counts as resolved.
   `Base` puts the base back.
@@ -722,14 +712,14 @@ and would replace the HTML.
   is tested without egui: a `<div>` with the theme's foreground and background and
   `white-space: pre`, one `<div>` per line, a `<span>` per styled run. Bracket pair colors and
   decorations are left out: a paste shows the code's syntax, not the editor's marks.
-- Past `copy_html_max_chars` (256K chars by default, GitCraft's 256 KB) only the plain text is
+- Past `copy_html_max_chars` (256K chars by default) only the plain text is
   copied: styling every line of a huge copy would stall the frame, and pastes of that size
   aren't read as formatted code.
 - The HTML is built before the command runs, so a cut gets the text it deletes.
 
 ## D47. The host writes a region's text and a note on it
 
-A host resolving conflicts with help (GitCraft asks an AI) writes a region's result itself:
+A host resolving conflicts with help (an AI, say) writes a region's result itself:
 `MergeDocument::set_region_text(region, text)`. It is one edit of the result, so Ctrl+Z takes it
 back, and the user's selections are mapped through it rather than moved to the region (`accept`
 moves the cursor because the user clicked there; the host's answer may arrive while they type
@@ -747,7 +737,7 @@ until the host clears them: only the host knows whether a later `accept` makes i
 
 ## D48. A file with conflict markers read back as a merge
 
-GitCraft opens its merge tool on the working-tree file when the three blobs aren't at hand.
+A Git client opens its merge tool on the working-tree file when the three blobs aren't at hand.
 `rustext_diff::parse_conflict_markers(text, marker_size)` reads Git's markers into the
 `MergeInput` and `MergeRegion`s `MergeDocument::with_regions` takes, plus each conflict's labels.
 
@@ -771,8 +761,8 @@ GitCraft opens its merge tool on the working-tree file when the three blobs aren
 
 `EditingConfig::new_line_ending` says which line ending the line breaks the editor writes get:
 `NewLineEnding::FromText { when_none }` (the default: the text's first line break, `when_none`
-while the text has none, `Lf` by default) or `NewLineEnding::Fixed(_)` (a host preference such
-as GitCraft's `editorEol`, whatever the file uses). Monaco only has the model's EOL plus
+while the text has none, `Lf` by default) or `NewLineEnding::Fixed(_)` (a host preference,
+whatever the file uses). Monaco only has the model's EOL plus
 `DefaultEndOfLine` for an empty model; `FromText { when_none }` is that, and `Fixed` is the
 preference Monaco lacks.
 
@@ -841,8 +831,7 @@ lines it came from, drawn by an egui widget:
 - The whole text is parsed again when its revision changes (about a millisecond for a large
   README, within D19's budget); laid-out blocks are cached by their content hash.
 - Not `egui_commonmark`: it maps nothing back to source lines (so no block scroll sync, click to
-  source or task toggles) and has to follow egui's releases, while GitCraft builds against its
-  egui fork (D37).
+  source or task toggles) and has to follow egui's releases on its own schedule (D37).
 - Math, Mermaid and inline HTML are left out; inline HTML shows as its text.
 
 ## Inspiration (read their code, don't copy it)

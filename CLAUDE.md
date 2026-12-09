@@ -1,7 +1,7 @@
 # rustext
 
-A Monaco-class code editor and diff editor in Rust, meant to replace Monaco in
-[gitgud](../gitgud) when gitgud moves to full Rust.
+A general-purpose, Monaco-class code editor and diff editor in Rust, as egui widgets for any
+application.
 
 Start here, in this order:
 1. `docs/PLAN.md`: milestones, ticked boxes, and **"Where to resume"** at the bottom.
@@ -42,8 +42,6 @@ Only `rustext-egui` and `rustext-demo` know about egui. Anything decidable witho
 in the other crates, with unit tests.
 
 ## Conventions
-
-From gitgud's, adapted to Rust:
 
 - **KISS, DRY, functional.** Commands are pure functions returning a `Transaction`;
   values (`Text`, `Selections`, `ChangeSet`) are immutable; `EditorState::execute`/`apply` is

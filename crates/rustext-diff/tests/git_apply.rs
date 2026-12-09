@@ -1,4 +1,4 @@
-//! Applies built patches with the real `git apply`, the way gitgud does, and checks the
+//! Applies built patches with the real `git apply`, the way a Git client does, and checks the
 //! result against what the selection means. Every subset of changed lines is tried on a set
 //! of text pairs. Skipped when `git` is not installed.
 

@@ -215,7 +215,7 @@ impl CodeEditor<'_> {
                 let top = self.row_top(metrics, row);
                 let line_row =
                     LineRow { painter: &text_painter, metrics, text: &text, line: primary_head.line, layout, top };
-                self.paint_ime(ui, editor_id, &line_row, primary_head.column);
+                self.paint_ime(ui, &line_row, primary_head.column);
             }
         }
         if self.styler.as_deref().is_some_and(|styler| styler.is_catching_up()) {
@@ -422,7 +422,7 @@ impl CodeEditor<'_> {
     }
 
     /// Shows the IME composition text at the primary cursor and tells the platform where it is.
-    fn paint_ime(&self, ui: &Ui, editor_id: egui::Id, line_row: &LineRow, column: usize) {
+    fn paint_ime(&self, ui: &Ui, line_row: &LineRow, column: usize) {
         let LineRow { painter, metrics, layout, top, .. } = *line_row;
         let theme = self.theme;
         let x = self.text_left(metrics) + layout.x_of_column(column);
@@ -435,7 +435,7 @@ impl CodeEditor<'_> {
             painter.hline(preedit_rect.x_range(), preedit_rect.bottom() - 1.0, Stroke::new(1.0, theme.foreground));
         }
         let to_global = ui.ctx().layer_transform_to_global(ui.layer_id()).unwrap_or_default();
-        self.send_ime_output(ui, editor_id, to_global * metrics.text_rect, to_global * cursor_rect);
+        ime::send_ime_output(ui, to_global * metrics.text_rect, to_global * cursor_rect);
     }
 
     #[expect(clippy::too_many_arguments, clippy::too_many_lines, reason = "predates the complexity lints (D28)")]

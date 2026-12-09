@@ -42,7 +42,7 @@ A milestone is done when: its boxes are ticked, `cargo test --workspace` and
 ## M4. Syntax highlighting (`rustext-syntax`)
 - [x] Language detection by file name / extension / first line, via two-face grammars
 - [x] Incremental line tokenizer with cached states, re-tokenize from the edited line — the cache follows `EditedLines` and re-tokenizing stops where the end state matches the cached one
-- [x] Themes as values (D6): token rules + typed UI colors; built-in light, dark, high-contrast; gitgud's light and dark
+- [x] Themes as values (D6): token rules + typed UI colors; built-in light, dark, high-contrast; Orchid light and dark
 - [x] Load `.tmTheme` / VS Code JSON themes — `.tmTheme` and two-face's ~30 themes; VS Code JSON not yet
 - [x] Widget paints tokens; huge files: highlight visible part first, plain text past a limit
 - [x] Tree-sitter for the languages with a bundled grammar (D22): incremental, parsed on a thread, highlight queries mapped to TextMate scopes; smart select from its nodes
@@ -54,7 +54,7 @@ A milestone is done when: its boxes are ticked, `cargo test --workspace` and
 - [x] Inline (unified) rows
 - [x] Collapsed unchanged regions with context lines, reveal more
 - [x] Next / previous change navigation
-- [x] Patch builder: unified diff of a hunk, of selected lines (stage, unstage, discard), port of gitgud's `monaco-patch-builder.ts` and its tests
+- [x] Patch builder: unified diff of a hunk, of selected lines (stage, unstage, discard), checked against the real `git apply`
 
 ## M6. `DiffEditor` widget
 - [x] Side-by-side with synchronized scroll and padding rows
@@ -106,7 +106,7 @@ A milestone is done when: its boxes are ticked, `cargo test --workspace` and
 - [x] Inlay hints, code lens, inline completions (ghost text) — injected text decorations, inlay hints from `LanguageServices::inlay_hints` (LSP too) and ghost text from `LanguageServices::inline_completion`; code lens not yet
 
 ## M14. Playground as a small editor
-- [x] Release pipeline `.github/workflows/playground.yml`: gitgud's six targets (Linux x64/arm64
+- [x] Release pipeline `.github/workflows/playground.yml`: six targets (Linux x64/arm64
   on ubuntu-22.04, Windows x64/arm64, macOS x64/arm64), `cargo build -p rustext-demo --release
   --target`, a .tar.gz / .zip per target uploaded on main pushes, attached to a release on `v*` tags
 - [x] Releases (D36): crates published to crates.io through release-plz (`release-plz.toml`,
@@ -134,8 +134,7 @@ Pure logic in a new egui-free crate `rustext-workspace`; widgets in `rustext-egu
   shown as diagnostics, F4 between them). The command comes from the folder's Cargo.toml,
   tsconfig.json or Makefile, else from the active file's extension; not configurable yet
 
-## M16. GitCraft fit
-In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requirements`).
+## M16. What a Git client host needs
 - P0
   - [x] `rustext-egui` depends on `egui = { default-features = false }` (D38, checked by
     `scripts/egui_features.sh`)
@@ -172,7 +171,7 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
     `EditorResponse::copied_html`; the host writes text and HTML, D46)
   - [x] A `MergeDocument` revision counter (`MergeDocument::revision`: the result's text revision
     plus the resolutions and line picks chosen)
-  - [x] A CI job building against GitCraft's egui patch block — `scripts/check_egui_fork.sh`, CI's `egui-fork` job; the `storytold-egui` feature builds the fork's `IMEOutput` (D37)
+  - [x] Stock egui only: no feature or CI job for an application's egui fork (D37)
 
 ## M17. Markdown preview (D52)
 - [ ] `rustext-markdown`: `pulldown-cmark` (tables, task lists, strikethrough, footnotes) into
@@ -183,13 +182,14 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
 - [ ] Preview beside the editor: scroll sync by block, the cursor's block marked, a click goes to
   the source; the playground opens it for `.md` files (Ctrl+K V)
 
-## M13. Gitgud integration
-- [x] An adapter matching gitgud's uses (table in MONACO_FEATURES.md) — `docs/GITGUD_INTEGRATION.md` maps each Monaco use to the API; `tests/gitgud_snippets.rs` keeps it compiling
+## M13. Integration guide
+- [x] A guide for hosts (table in MONACO_FEATURES.md) — `docs/INTEGRATION.md` maps each Monaco use to the API; `tests/integration_snippets.rs` keeps it compiling
 - [x] Performance: 100k-line file opens and scrolls at 60 fps (see D19 for the numbers); 10k-line diff in 4 ms, 100k in 45 ms (D14)
 
 ## Where to resume
 
-Last updated: 2026-12-04, M16 under way (GitCraft fit).
+Last updated: 2026-12-09, rustext is general-purpose on stock egui (D37); updates and releases
+are automatic (D53).
 
 **State**: M0–M10 done, M11 and M12 mostly done, M13 done (integration guide, performance).
 `scripts/check.sh` green; ~400 tests, including seeded random tests (`random_commands.rs`
@@ -198,11 +198,14 @@ change their seeds locally to hunt for rarer bugs), and `crates/rustext-lsp/test
 rust_analyzer.rs` (ignored: needs `rust-analyzer`), which checks every LSP feature against a
 real server. Every feature is a commit on `main`.
 
-**Next**: M16 P0 and P1 are done; what is left of GitCraft's list (`GITCRAFT_INTEGRATION.md` on
-`docs/gitcraft-requirements`) beyond P1, or M17 (Markdown preview, D52). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
+**Next**: M17 (Markdown preview, D52). Releases need a `RELEASE_PLZ_TOKEN` secret next to `CARGO_REGISTRY_TOKEN` (D36). One commit per item, with tests and docs; stop
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- General purpose: the `storytold-egui` feature, its CI job and fork script are gone (stock egui
+  only, D37); `EditorTheme::gitgud_*` became `orchid_dark` / `orchid_light`, the guide
+  `docs/INTEGRATION.md`. Renovate auto-merges dependency updates and release pull requests
+  auto-merge once CI passes (D53).
 - `DiffOptions::ignore_line_endings` (off by default, as in Git): lines whose only change is
   CRLF ↔ LF are not changes, and `LineDiff::line_ending_change` names them once in a row above
   the diff; `ignore_trim_whitespace` reports the `\r` it hides the same way (D51).
@@ -239,10 +242,10 @@ after each item so the user can compact.
   hunk; a click comes back as `DiffResponse::hunk_action` with the hunk index and its line
   ranges (D44). `Collapsing` gained `hunk_headers`, a breaking change of rustext-diff.
 - Unicode highlight no longer boxes the joiners, variation selectors and tags of emoji
-  sequences (reported by GitCraft); each is checked against its neighbours, so they stay boxed
+  sequences; each is checked against its neighbours, so they stay boxed
   inside words and after letters (D43).
 - `rustext_diff::git_hunk_picks`: picked lines numbered in Git's hunks (hunk index, line indices
-  in its body), as GitCraft keeps them (D42).
+  in its body), as hosts building partial patches keep them (D42).
 - `rustext_diff::unified_diff`: Git's unified diff of a file read as a `LineDiff`, checked against
   the texts and against real `git diff` output (D41).
 - `DiffDocument::with_diff` / `set_diff`: the host's diff (Git's hunks) is shown, and rustext
@@ -252,7 +255,6 @@ after each item so the user can compact.
   `scripts/grammar_features.sh`, which also tests rustext-syntax without any grammar (D39).
 - rustext-egui turns on no egui feature: `egui = { default-features = false }` in the workspace,
   checked by `scripts/egui_features.sh` (D38).
-- `storytold-egui` feature: rustext-egui builds against GitCraft's egui fork, whose `IMEOutput` gained an owner and a context generation (D37); `scripts/check_egui_fork.sh` and CI's `egui-fork` job hold the fork revision, to keep equal to GitCraft's.
 - Build (M15 done): `rustext_workspace::build` picks the command and reads problems from rustc,
   gcc/clang, tsc and Python output; the playground runs it in the background, lists the problems
   in a bottom panel, underlines them in their tabs, F4 / Shift+F4 go through them (`--build`).

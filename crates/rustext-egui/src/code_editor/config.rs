@@ -129,7 +129,7 @@ pub struct ViewConfig {
     /// Highlights the other occurrences of the selected text.
     pub selection_highlight: bool,
     pub render_whitespace: WhitespaceRendering,
-    /// Marks the `\r` of lines ending with `\r\n` (gitgud's visible CRLF).
+    /// Marks the `\r` of lines ending with `\r\n` (a visible CRLF).
     pub show_carriage_returns: bool,
     /// Colors brackets by nesting depth.
     pub bracket_pair_colorization: bool,

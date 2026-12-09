@@ -1,8 +1,7 @@
 # rustext
 
 A code editor and diff editor in Rust, with Monaco's feature set and without its design
-mistakes. Built to replace Monaco in [gitgud](https://github.com/zeuros/gitgud) when it moves
-to full Rust.
+mistakes, as [egui](https://github.com/emilk/egui) widgets for any application.
 
 ```
 cargo run -p rustext-demo --release                 # the playground
@@ -26,7 +25,7 @@ rendering, VS Code keybindings including chords (Ctrl+K Ctrl+…).
 
 **Viewing**: syntax highlighting for ~200 languages (bat's grammars through syntect), with
 tree-sitter for the 18 most common (17 grammars, each a cargo feature of `rustext-syntax`, all
-on by default), VS Code-like Dark / Light Modern themes and gitgud's, decorations (backgrounds,
+on by default), VS Code-like Dark / Light Modern themes and Orchid, decorations (backgrounds,
 borders, squiggles, gutter glyphs, line-number colors, overview marks) that follow edits.
 
 **Diffs**: side-by-side and inline diff editor with aligned rows, word-level changes, collapsed

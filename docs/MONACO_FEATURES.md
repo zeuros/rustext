@@ -1,22 +1,22 @@
 # Monaco feature inventory
 
-Source: `monaco-editor` 0.58 typings (`monaco.d.ts`, read from `../gitgud/node_modules`), the
+Source: `monaco-editor` 0.58 typings (`monaco.d.ts`), the
 built-in action IDs in `esm/vs/editor/contrib`, and the official playground's sample list.
 
 Each feature lists the Monaco API it comes from, then its priority here:
 
-- **P0**: gitgud uses it today (see "What gitgud uses"), needed to replace Monaco there.
+- **P0**: what a Git client uses Monaco for (see "What a Git client uses").
 - **P1**: what makes Monaco feel like Monaco while editing; done right after P0.
 - **P2**: language-service surface (providers), done once the core is solid.
 - **P3**: nice to have, or web-specific; maybe never.
 
 `Status` is updated as milestones land (`done` can still have gaps, listed in PLAN.md) (see [PLAN.md](PLAN.md)): `todo`, `wip`, `done`, `skip`.
 
-## What gitgud uses
+## What a Git client uses
 
-From `../gitgud/src/app/components/monaco-editor-view`, `merge-editor` and `file-diff-panel.service.ts`:
+The Monaco uses of a typical Git client (diff panel, blame, merge editor):
 
-| Monaco API | gitgud use |
+| Monaco API | Use |
 |---|---|
 | `editor.createDiffEditor`, `setModel({original, modified})` | the diff panel |
 | `renderSideBySide`, `hideUnchangedRegions` | split / inline / hunk views |
@@ -105,7 +105,7 @@ From `../gitgud/src/app/components/monaco-editor-view`, `merge-editor` and `file
 | Current line highlight | `renderLineHighlight` (`line`, `gutter`, `all`), `renderLineHighlightOnlyWhenFocus` | P0 | done |
 | Selection painting, rounded | `roundedSelection` | P0 | done |
 | Whitespace rendering | `renderWhitespace` (`none`, `boundary`, `selection`, `trailing`, `all`) | P1 | done |
-| Control characters | `renderControlCharacters` (and visible CR, the gitgud hack done right) | P0 | done |
+| Control characters | `renderControlCharacters` (and visible CR) | P0 | done |
 | Rulers | `rulers` (columns, colors) | P1 | done |
 | Indent guides, active guide | `guides.indentation`, `guides.highlightActiveIndentation` | P1 | done |
 | Bracket pair colorization | `bracketPairColorization.enabled`, `independentColorPoolPerBracketType` | P1 | done (skips strings and comments: syntax tree tokens where a grammar is bundled, D27, else a lexer, D21) |
@@ -222,7 +222,7 @@ All `languages.register*Provider`. Design here: see DECISIONS D9.
 | Command palette (F1) | quick access `>` | P2 | done |
 | Go to line (Ctrl+G) | quick access `:` | P1 | done |
 
-## 11. Diff editor (`IDiffEditor`) — gitgud's main use
+## 11. Diff editor (`IDiffEditor`)
 
 | Feature | Monaco API | Pri | Status |
 |---|---|---|---|
@@ -244,10 +244,10 @@ All `languages.register*Provider`. Design here: see DECISIONS D9.
 | Accessible diff viewer | `accessibleDiffViewerNext` | P3 | done (Alt+F2: the change at the cursor as spoken lines with 3 context lines; F7 / Shift+F7 move, Escape closes) |
 | Size / time limits | `maxComputationTime`, `maxFileSize` | P0 | done |
 | Multi-file diff | `createMultiFileDiffEditor` | P2 | todo |
-| Hunk / line patch building (gitgud) | not in Monaco, gitgud's `monaco-patch-builder.ts` | P0 | done |
-| Hunk headers with the host's actions | not in Monaco (gitgud used the context menu) | P0 | done (`DiffEditor::hunk_actions`, `DiffResponse::hunk_action`, D44) |
-| Three-way merge editor | not in standalone Monaco, gitgud's `merge-editor`; per-line picks (GitCraft) | P1 | done |
-| Merge from a file with conflict markers | not in Monaco, GitCraft's `conflict.rs`; `parse_conflict_markers` (D48) | P0 | done |
+| Hunk / line patch building | not in Monaco | P0 | done |
+| Hunk headers with the host's actions | not in Monaco (hosts used the context menu) | P0 | done (`DiffEditor::hunk_actions`, `DiffResponse::hunk_action`, D44) |
+| Three-way merge editor | not in standalone Monaco; per-line picks | P1 | done |
+| Merge from a file with conflict markers | not in Monaco; `parse_conflict_markers` (D48) | P0 | done |
 
 ## 12. Theming
 
