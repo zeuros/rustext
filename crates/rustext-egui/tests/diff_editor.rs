@@ -415,3 +415,19 @@ fn a_host_diff_ignoring_line_endings_gets_the_notice() {
 
     assert!(harness.query_by_label(LINE_ENDING_NOTICE).is_some());
 }
+
+#[test]
+fn both_sides_scroll_right_to_the_end_of_the_longer_side() {
+    let config =
+        DiffViewConfig { mode: DiffViewMode::SideBySide, inline_below_width: 0.0, ..DiffViewConfig::default() };
+    let long_line = "x".repeat(300);
+    let mut harness = harness("short\n", &format!("{long_line}\n"), config);
+
+    harness.state_mut().document.new_view.scroll_offset.x = 10_000.0;
+    harness.run();
+
+    let old_scroll_x = harness.state().document.old_view.scroll_offset.x;
+    let new_scroll_x = harness.state().document.new_view.scroll_offset.x;
+    assert!(new_scroll_x > 1000.0, "new side scrolled to {new_scroll_x}");
+    assert_eq!(old_scroll_x, new_scroll_x);
+}

@@ -98,7 +98,7 @@ pub struct EditorView {
     ime_preedit: Option<String>,
     last_interaction_time: f64,
     last_press: Option<(f64, Pos2, u8)>,
-    widest_line_px: f32,
+    pub(crate) widest_line_px: f32,
     reveal_primary_cursor: bool,
     geometry: Option<EditorGeometry>,
     /// The find / replace widget (Ctrl+F, Ctrl+H).

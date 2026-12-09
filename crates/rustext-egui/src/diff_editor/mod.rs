@@ -21,7 +21,7 @@ use rustext_diff::{
 
 use crate::code_editor::{CodeEditor, EditorResponse, EditorView, Foreign, MouseTarget, ViewConfig, to_rgba};
 use crate::keymap::{Action, Keymap};
-use crate::pane::follow_scroll;
+use crate::pane::{follow_scroll, share_scroll_width};
 use crate::theme::EditorTheme;
 
 mod accessible_viewer;
@@ -284,6 +284,7 @@ impl<'a> DiffEditor<'a> {
         let document = &mut *self.document;
         let display = document.display.as_ref().expect("display built before showing");
 
+        share_scroll_width(&mut document.old_view, &mut document.new_view);
         let shared_scroll = document.new_view.scroll_offset;
         document.old_view.scroll_offset = shared_scroll;
         let old_response =

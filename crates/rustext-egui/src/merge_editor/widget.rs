@@ -11,7 +11,7 @@ use super::MergeDocument;
 use super::toolbar::show_toolbar;
 use crate::code_editor::{CodeEditor, EditorGeometry, EditorResponse, MouseTarget, ViewConfig, to_rgba};
 use crate::keymap::Keymap;
-use crate::pane::follow_scroll;
+use crate::pane::{follow_scroll, share_scroll_width};
 use crate::theme::EditorTheme;
 
 /// Aligned rows of the two inputs: each region takes as many rows as its longer side; picked
@@ -176,6 +176,7 @@ impl<'a> MergeEditor<'a> {
         painter.hline(rect.x_range(), inputs_bottom + 1.0, Stroke::new(2.0, theme.widget_border));
 
         let (ours_layout, theirs_layout) = input_layouts(document, theme);
+        share_scroll_width(&mut document.ours_view, &mut document.theirs_view);
         let shared_scroll = document.ours_view.scroll_offset;
         document.theirs_view.scroll_offset = shared_scroll;
 

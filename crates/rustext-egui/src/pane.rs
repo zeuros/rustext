@@ -21,6 +21,14 @@ impl<'a> CodeEditor<'a> {
     }
 }
 
+/// Gives both views the widest line either has painted, so panes that scroll together can both
+/// reach the end of the longer one's lines instead of the narrower pane clamping the shared offset.
+pub(crate) fn share_scroll_width(first: &mut EditorView, second: &mut EditorView) {
+    let widest_line_px = first.widest_line_px.max(second.widest_line_px);
+    first.widest_line_px = widest_line_px;
+    second.widest_line_px = widest_line_px;
+}
+
 /// Scrolls `follower` to `scrolled`'s offset when `scrolled` moved away from `shared_scroll`, the
 /// offset both views had before showing, and asks for a repaint. Returns whether it moved.
 pub(crate) fn follow_scroll(
