@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1](https://github.com/zeuros/rustext/compare/v0.4.0...v0.4.1) - 2026-12-10
+
+### Fixed
+
+- *(syntax)* YAML keys and plain values get their own scopes
+
 ## [0.4.0](https://github.com/zeuros/rustext/compare/v0.2.2...v0.4.0) - 2026-12-09
 
 Follows 0.2.2: the 0.3.x releases, built on stock egui only, are yanked.
