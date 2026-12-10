@@ -19,6 +19,21 @@ impl std::fmt::Debug for Grammar {
     }
 }
 
+/// Captures listed ahead of the YAML grammar's own, which captures every scalar as `@string`
+/// before its keys as `@property`: keys take `@property`, plain values `@string.unquoted`.
+#[cfg(feature = "yaml")]
+const YAML_HIGHLIGHT_OVERRIDES: &str = r#"
+(block_mapping_pair
+  key: (flow_node [(double_quote_scalar) (single_quote_scalar)] @property))
+(block_mapping_pair
+  key: (flow_node (plain_scalar (string_scalar) @property)))
+(flow_mapping
+  (_ key: (flow_node [(double_quote_scalar) (single_quote_scalar)] @property)))
+(flow_mapping
+  (_ key: (flow_node (plain_scalar (string_scalar) @property))))
+(plain_scalar (string_scalar) @string.unquoted)
+"#;
+
 /// A bundled tree-sitter grammar: the syntect names of its languages, the language, its
 /// highlight queries (the first winning where two capture the same node), its tags query
 /// (definitions, for Go to Symbol) and its query of embedded languages (DECISIONS D28), when
@@ -145,7 +160,7 @@ const GRAMMAR_SOURCES: &[GrammarSource] = &[
     GrammarSource {
         language_names: &["YAML"],
         language: tree_sitter_yaml::LANGUAGE,
-        highlights: &[tree_sitter_yaml::HIGHLIGHTS_QUERY],
+        highlights: &[YAML_HIGHLIGHT_OVERRIDES, tree_sitter_yaml::HIGHLIGHTS_QUERY],
         tags: None,
         injections: None,
     },
@@ -285,6 +300,7 @@ pub(super) const CAPTURE_SCOPES: &[(&str, &str)] = &[
     ("comment", "comment"),
     ("string", "string"),
     ("string.special.regex", "string.regexp"),
+    ("string.unquoted", "string.unquoted.plain"),
     ("string.escape", "constant.character.escape"),
     ("escape", "constant.character.escape"),
     ("character", "constant.character"),

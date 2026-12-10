@@ -356,6 +356,54 @@ mod tests {
             .collect()
     }
 
+    fn yaml_highlighter(theme: &SyntaxTheme) -> TreeHighlighter {
+        let registry = LanguageRegistry::new();
+        TreeHighlighter::new(registry.grammar("YAML").unwrap(), theme, &registry)
+    }
+
+    /// A theme coloring quoted strings red 0x11 and plain strings red 0x22.
+    fn string_kinds_theme() -> SyntaxTheme {
+        let rule = |scope: &str, color: &str| {
+            format!(
+                "<dict><key>scope</key><string>{scope}</string><key>settings</key><dict><key>foreground</key><string>{color}</string></dict></dict>"
+            )
+        };
+        let plist = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>name</key><string>Kinds</string><key>settings</key><array><dict><key>settings</key><dict><key>foreground</key><string>#ffffff</string></dict></dict>{}{}</array></dict></plist>",
+            rule("string", "#110000"),
+            rule("string.unquoted", "#220000"),
+        );
+        SyntaxTheme::from_tm_theme(&plist).unwrap()
+    }
+
+    #[test]
+    fn yaml_keys_take_the_property_scope() {
+        let mut highlighter = yaml_highlighter(&SyntaxTheme::dark_modern());
+        let text = Text::new("name: Bug report\n");
+
+        let runs = colored_runs(&mut highlighter, &text, 0);
+
+        assert!(runs.contains(&("name".into(), 0x9c)), "{runs:?}");
+        assert!(runs.contains(&("Bug report".into(), 0xce)), "{runs:?}");
+    }
+
+    #[test]
+    fn yaml_plain_values_take_a_scope_apart_from_quoted_ones() {
+        let mut highlighter = yaml_highlighter(&string_kinds_theme());
+        let text = Text::new("label: plain\nplaceholder: \"quoted\"\n");
+
+        let plain_runs = colored_runs(&mut highlighter, &text, 0);
+        let quoted_runs = colored_runs(&mut highlighter, &text, 1);
+
+        assert!(plain_runs.contains(&("plain".into(), 0x22)), "{plain_runs:?}");
+        assert!(quoted_runs.contains(&("\"quoted\"".into(), 0x11)), "{quoted_runs:?}");
+    }
+
+    #[test]
+    fn unquoted_string_captures_take_the_plain_string_scope() {
+        assert_eq!(textmate_scope("string.unquoted"), Some("string.unquoted.plain"));
+    }
+
     #[test]
     fn every_bundled_grammar_compiles_its_queries() {
         for name in TREE_SITTER_LANGUAGES {
