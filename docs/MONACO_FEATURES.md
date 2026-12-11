@@ -236,6 +236,7 @@ All `languages.register*Provider`. Design here: see DECISIONS D9.
 | Ignore line endings (CRLF ↔ LF) | none: Monaco's models normalize line endings, so the change is hidden silently | P1 | done: `DiffOptions::ignore_line_endings` (off by default), named once in a notice row above the diff (`LineDiff::line_ending_change`, D51) |
 | +/- indicators, revert arrows in the gutter | `renderIndicators`, `renderMarginRevertIcon`, `renderGutterMenu` | P1 | done |
 | Overview ruler of changes | `renderOverviewRuler` | P0 | done |
+| Minimap in the diff and merge editors | `minimap` on the modified side | P2 | done (new side and inline, inserted and removed rows colored; Theirs and Result of a merge) |
 | Resizable split | `enableSplitViewResizing`, `splitViewDefaultRatio` | P1 | done |
 | Navigate changes (F7 / Shift+F7) | `goToDiff('next'|'previous')`, `revealFirstDiff` | P0 | done |
 | Original side editable | `originalEditable` | P2 | done (`DiffViewConfig::old_editable`) |

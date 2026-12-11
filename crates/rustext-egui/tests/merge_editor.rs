@@ -144,3 +144,21 @@ fn a_file_with_conflict_markers_opens_with_its_conflicts_unresolved() {
     document.accept_all(rustext_diff::merge::Resolution::Theirs);
     assert_eq!(document.result_text(), "a\ntheirs\nb\n");
 }
+
+#[test]
+fn the_minimap_shows_on_theirs_not_on_ours_scrolled_with_it() {
+    let mut harness = harness("a\nx\n", "a\nX1\n", "a\nX2\n");
+    let text_widths = |harness: &Harness<'static, Fixture>| {
+        let document = &harness.state().document;
+        let width = |view: &rustext_egui::EditorView| view.geometry().unwrap().text_rect.width();
+        (width(&document.ours_view), width(&document.theirs_view))
+    };
+    let (ours_without, theirs_without) = text_widths(&harness);
+
+    harness.state_mut().view_config.minimap = true;
+    harness.run();
+    let (ours, theirs) = text_widths(&harness);
+
+    assert_eq!(ours, ours_without);
+    assert!(theirs < theirs_without);
+}

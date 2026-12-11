@@ -203,6 +203,10 @@ real server. Every feature is a commit on `main`.
 after each item so the user can compact.
 
 **Done in the last sessions** (newest first):
+- Minimap in every editor: under a given layout (diff, merge) it shows the layout's rows, their
+  backgrounds (inserted and removed lines, three times as opaque) and the inline diff's removed
+  text; the left pane of a side-by-side diff or merge, scrolled with the right one, has none
+  (`CodeEditor::hide_minimap`). The playground's `--minimap` and a Diff panel toggle reach them.
 - `DiffOptions::ignore_line_endings` (off by default, as in Git): lines whose only change is
   CRLF ↔ LF are not changes, and `LineDiff::line_ending_change` names them once in a row above
   the diff; `ignore_trim_whitespace` reports the `\r` it hides the same way (D51).

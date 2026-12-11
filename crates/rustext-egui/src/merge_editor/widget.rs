@@ -183,6 +183,7 @@ impl<'a> MergeEditor<'a> {
         let ours_response = CodeEditor::new(&mut document.ours, &mut document.ours_view, view_config, theme, keymap)
             .id_salt("rustext-merge-ours")
             .aria_label("Ours")
+            .hide_minimap()
             .display_layout(&ours_layout)
             .glyph_margin(true)
             .markers(true)

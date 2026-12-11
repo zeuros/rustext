@@ -431,3 +431,42 @@ fn both_sides_scroll_right_to_the_end_of_the_longer_side() {
     assert!(new_scroll_x > 1000.0, "new side scrolled to {new_scroll_x}");
     assert_eq!(old_scroll_x, new_scroll_x);
 }
+
+/// Right edges of the old and new sides' text.
+fn text_rights(harness: &Harness<'static, Fixture>) -> (f32, f32) {
+    let document = &harness.state().document;
+    (document.old_view.geometry().unwrap().text_rect.right(), document.new_view.geometry().unwrap().text_rect.right())
+}
+
+#[test]
+fn side_by_side_shows_the_minimap_on_the_new_side_only() {
+    let mut harness = harness("a\nb\n", "a\nB\n", DiffViewConfig::default());
+    let (old_right_without, new_right_without) = text_rights(&harness);
+
+    harness.state_mut().view_config.minimap = true;
+    harness.run();
+    let (old_right, new_right) = text_rights(&harness);
+
+    assert_eq!(old_right, old_right_without);
+    assert!(new_right < new_right_without);
+}
+
+#[test]
+fn the_inline_minimap_shows_removed_lines_in_their_color() {
+    let config = DiffViewConfig { mode: DiffViewMode::Inline, collapse_unchanged: None, ..DiffViewConfig::default() };
+    let mut harness = harness("a\nold\nc\n", "a\nnew\nc\n", config);
+    harness.state_mut().view_config.minimap = true;
+    harness.state_mut().view_config.overview_ruler = false;
+    harness.run();
+    let text_right = harness.state().document.new_view.geometry().unwrap().text_rect.right();
+    let removed_rgb = &harness.state().theme.removed_line_background.to_srgba_unmultiplied()[..3];
+
+    let has_removed_row = harness.output().shapes.iter().any(|clipped| match &clipped.shape {
+        egui::Shape::Rect(rect) => {
+            rect.rect.left() >= text_right && &rect.fill.to_srgba_unmultiplied()[..3] == removed_rgb
+        }
+        _ => false,
+    });
+
+    assert!(has_removed_row);
+}

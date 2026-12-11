@@ -291,6 +291,7 @@ impl<'a> DiffEditor<'a> {
             CodeEditor::new(&mut document.old, &mut document.old_view, self.view_config, self.theme, self.keymap)
                 .id_salt("rustext-diff-old")
                 .aria_label("Original")
+                .hide_minimap()
                 .wrap_under_given_layout()
                 .fold_under_given_layout()
                 .display_layout(&display.old_layout)

@@ -92,6 +92,10 @@ impl MergePage {
         }
     }
 
+    pub fn show_minimap(&mut self) {
+        self.view_config.minimap = true;
+    }
+
     pub fn show(&mut self, ui: &mut egui::Ui, theme_choice: &ThemeChoice, keymap: &Keymap) {
         if self.highlighted_theme != *theme_choice {
             for highlighter in &mut self.highlighters {

@@ -1,9 +1,12 @@
 //! The minimap (Monaco's `minimap`): rows at two points each, one point per char, in their
 //! token colors, marks behind them (find matches, selections, decorations with a minimap color,
-//! such as diagnostics: DECISIONS D35), and a slider over the rows the viewport shows.
+//! such as diagnostics: DECISIONS D35), and a slider over the rows the viewport shows. Under a
+//! given layout (diff, merge) it shows the layout's rows: their backgrounds (inserted and removed
+//! lines) and the foreign text's rows too.
 
 use egui::{Color32, CornerRadius, Painter, Rect, pos2, vec2};
 use rustext_core::Text;
+use rustext_core::display::RowContent;
 
 use super::layout::to_color;
 use super::{CodeEditor, Metrics};
@@ -16,6 +19,10 @@ const MAX_COLUMNS: usize = 120;
 
 /// Space left of the minimap's first column, in points.
 const LEFT_PADDING: f32 = 3.0;
+
+/// How many times more opaque a row's background is in the minimap than in the text: a
+/// two-point row needs it to show.
+const ROW_BACKGROUND_OPACITY_FACTOR: u8 = 3;
 
 /// A span colored behind the minimap's text, in char offsets.
 struct MinimapMark {
@@ -44,6 +51,8 @@ struct MinimapRow {
     line: usize,
     start_column: usize,
     end_column: usize,
+    /// A line of the foreign text rather than the editor's own.
+    foreign: bool,
 }
 
 impl CodeEditor<'_> {
@@ -61,17 +70,33 @@ impl CodeEditor<'_> {
 
         let first_row = self.minimap_first_row(metrics);
         let row_count = (rect.height() / MINIMAP_ROW_HEIGHT) as usize + 1;
-        let rows: Vec<MinimapRow> = (first_row..(first_row + row_count).min(self.row_count()))
+        let shown_rows = first_row..(first_row + row_count).min(self.row_count());
+        let row_top = |row: usize| rect.top() + (row - first_row) as f32 * MINIMAP_ROW_HEIGHT;
+        for row in shown_rows.clone() {
+            if let (Some(background), _) = self.row_style(row) {
+                let row_rect =
+                    Rect::from_min_size(pos2(rect.left(), row_top(row)), vec2(rect.width(), MINIMAP_ROW_HEIGHT));
+                minimap_painter.rect_filled(row_rect, CornerRadius::ZERO, more_opaque(to_color(background)));
+            }
+        }
+        let rows: Vec<MinimapRow> = shown_rows
             .filter_map(|row| {
-                let (line, start_column, end_column) = self.row_segment(row)?;
-                let top = rect.top() + (row - first_row) as f32 * MINIMAP_ROW_HEIGHT;
-                Some(MinimapRow { top, line, start_column, end_column })
+                let (line, start_column, end_column, foreign) = match self.row_content(row) {
+                    RowContent::Foreign(line) => (line, 0, usize::MAX, true),
+                    _ => {
+                        let (line, start_column, end_column) = self.row_segment(row)?;
+                        (line, start_column, end_column, false)
+                    }
+                };
+                Some(MinimapRow { top: row_top(row), line, start_column, end_column, foreign })
             })
             .collect();
         let marks = self.minimap_marks(text, &rows);
         for row in &rows {
-            for mark in marks.iter() {
-                paint_mark(&minimap_painter, text, row, mark, columns);
+            if !row.foreign {
+                for mark in marks.iter() {
+                    paint_mark(&minimap_painter, text, row, mark, columns);
+                }
             }
             self.paint_minimap_row(&minimap_painter, text, row, columns);
         }
@@ -87,7 +112,9 @@ impl CodeEditor<'_> {
     /// The marks on the lines of `rows`: find matches, non-empty selections, and decorations
     /// with a minimap color.
     fn minimap_marks(&self, text: &Text, rows: &[MinimapRow]) -> Vec<MinimapMark> {
-        let (Some(first), Some(last)) = (rows.first(), rows.last()) else { return Vec::new() };
+        let mut own_rows = rows.iter().filter(|row| !row.foreign);
+        let Some(first) = own_rows.next() else { return Vec::new() };
+        let last = own_rows.next_back().unwrap_or(first);
         let (shown_start, shown_end) = (text.line_start(first.line), text.line_content_end(last.line));
         let find_color = self.theme.find_match_background.gamma_multiply(1.5);
         let selection_color = self.theme.selection_background;
@@ -115,8 +142,13 @@ impl CodeEditor<'_> {
     }
 
     /// The chars of one row, as runs of their token color.
-    fn paint_minimap_row(&mut self, painter: &Painter, text: &Text, row: &MinimapRow, columns: MinimapColumns) {
-        let spans = self.styler.as_deref_mut().map(|styler| styler.style_line(text, row.line)).unwrap_or_default();
+    fn paint_minimap_row(&mut self, painter: &Painter, own_text: &Text, row: &MinimapRow, columns: MinimapColumns) {
+        let (text, styler) = match (row.foreign, self.foreign.as_mut()) {
+            (true, Some(foreign)) => (foreign.text, foreign.styler.as_deref_mut()),
+            (true, None) => return,
+            (false, _) => (own_text, self.styler.as_deref_mut()),
+        };
+        let spans = styler.map(|styler| styler.style_line(text, row.line)).unwrap_or_default();
         let segment_len = row.end_column.saturating_sub(row.start_column).min(MAX_COLUMNS);
         let content: Vec<char> = text.line_content(row.line).chars().skip(row.start_column).take(segment_len).collect();
         let mut column = 0;
@@ -160,6 +192,12 @@ impl CodeEditor<'_> {
             self.minimap_first_row(metrics) as f32 + ((y - metrics.minimap_rect.top()) / MINIMAP_ROW_HEIGHT).max(0.0);
         self.view.scroll_offset.y = row * metrics.row_height - metrics.text_rect.height() / 2.0;
     }
+}
+
+/// `color` made more opaque, keeping its hue.
+fn more_opaque(color: Color32) -> Color32 {
+    let [red, green, blue, alpha] = color.to_srgba_unmultiplied();
+    Color32::from_rgba_unmultiplied(red, green, blue, alpha.saturating_mul(ROW_BACKGROUND_OPACITY_FACTOR))
 }
 
 /// The part of `mark` on `row`, at least a column wide so a short mark still shows.

@@ -63,6 +63,10 @@ impl DiffPage {
         }
     }
 
+    pub fn show_minimap(&mut self) {
+        self.view_config.minimap = true;
+    }
+
     pub fn set_word_wrap(&mut self, word_wrap: rustext_egui::code_editor::WordWrap) {
         self.view_config.word_wrap = word_wrap;
     }
@@ -103,6 +107,7 @@ impl DiffPage {
         ui.checkbox(&mut self.config.diff_options.ignore_trim_whitespace, "Ignore trim whitespace");
         ui.checkbox(&mut self.config.diff_options.detect_moves, "Show moved code");
         ui.checkbox(&mut self.config.old_editable, "Old side editable");
+        ui.checkbox(&mut self.view_config.minimap, "Minimap");
         ui.add(egui::Slider::new(&mut self.config.inline_below_width, 0.0..=1500.0).text("Inline below width"));
         ui.separator();
         if ui.button("Next change (F7)").clicked() {

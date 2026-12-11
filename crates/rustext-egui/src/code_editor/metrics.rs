@@ -68,7 +68,7 @@ impl CodeEditor<'_> {
         let gutter_width = glyph_margin_width + line_numbers_width + marker_width + fold_marker_width + char_width;
         let scrollbar_rect =
             Rect::from_min_max(pos2(rect.right() - self.config.scrollbar_width, rect.top()), rect.right_bottom());
-        let minimap_width = if self.config.minimap && self.display_layout.is_none() { MINIMAP_WIDTH } else { 0.0 };
+        let minimap_width = if self.config.minimap && self.minimap { MINIMAP_WIDTH } else { 0.0 };
         let minimap_rect = Rect::from_min_max(
             pos2(scrollbar_rect.left() - minimap_width, rect.top()),
             pos2(scrollbar_rect.left(), rect.bottom()),

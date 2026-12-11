@@ -264,9 +264,18 @@ fn main() -> eframe::Result {
                     if let Some(columns) = arguments.wrap_columns {
                         diff_page.set_word_wrap(rustext_egui::code_editor::WordWrap::Column(columns));
                     }
+                    if arguments.minimap {
+                        diff_page.show_minimap();
+                    }
                     diff_page
                 },
-                merge_page: MergePage::new(&languages, &theme_choice, merge_file),
+                merge_page: {
+                    let mut merge_page = MergePage::new(&languages, &theme_choice, merge_file);
+                    if arguments.minimap {
+                        merge_page.show_minimap();
+                    }
+                    merge_page
+                },
                 theme_choice,
                 keymap: Keymap::vscode(),
             }))
