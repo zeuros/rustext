@@ -39,6 +39,7 @@ rfd = "0.18"
 # HTML on the clipboard, which egui's clipboard can't hold (the playground's coloured copy).
 arboard = { version = "3", default-features = false }
 ignore = "0.4"
+ec4rs = "1"
 tempfile = "3"
 egui_kittest = "0.37"
 

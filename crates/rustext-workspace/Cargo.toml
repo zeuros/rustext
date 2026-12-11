@@ -11,6 +11,7 @@ categories.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+ec4rs.workspace = true
 ignore.workspace = true
 nucleo-matcher.workspace = true
 regex.workspace = true

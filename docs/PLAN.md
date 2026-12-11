@@ -165,6 +165,8 @@ In the migration order of `GITCRAFT_INTEGRATION.md` (branch `docs/gitcraft-requi
   - [x] `EditorView::open_find(replace)` for a host's toolbar, focusing the query
     (`EditorView::open_find(&state, shows_replace)` / `close_find`, the Ctrl+F code path;
     `DiffDocument::open_find` on the side focused last)
+  - [x] A file's `.editorconfig` settings applied to its editor (`editorconfig_settings`,
+    `EditorconfigSettings::apply`, a ruler at `max_line_length` in the demo; D54)
 - Fixes
   - [x] Unicode highlight: joiners, variation selectors and tags of a real emoji sequence are not
     invisible characters; the same characters elsewhere still are (D43)

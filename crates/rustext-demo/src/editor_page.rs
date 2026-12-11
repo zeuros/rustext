@@ -198,10 +198,15 @@ impl EditorPage {
         self.state.history().version() != self.saved_version
     }
 
-    /// The file is at `path` from now on: its name and language follow it.
+    /// The file is at `path` from now on: its name, language and `.editorconfig` follow it.
     pub fn set_path(&mut self, path: PathBuf) {
         self.file_name =
             path.file_name().map_or_else(|| path.display().to_string(), |name| name.to_string_lossy().into());
+        let settings = rustext_workspace::editorconfig_settings(&path);
+        settings.apply(&mut self.state.config);
+        if let Some(max_line_length) = settings.max_line_length {
+            self.view_config.rulers = vec![max_line_length];
+        }
         self.path = Some(path);
         let language = self.languages.detect(&self.file_name, &self.state.text().line_content(0));
         self.state.language = language.configuration.clone();

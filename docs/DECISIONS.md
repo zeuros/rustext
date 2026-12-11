@@ -869,6 +869,15 @@ their own once CI passes, so a dependency update reaches crates.io without a man
 - An update that only moves `Cargo.lock` publishes nothing: dependents resolve their own versions.
 - Rejected: Dependabot next to Renovate (two bots opening the same updates).
 
+## D54. `.editorconfig` is read by rustext-workspace, applied by the host
+
+- `editorconfig_settings(path)` reads a file's settings with `ec4rs` (globs, `root`, nested files,
+  the spec's fallbacks); `EditorconfigSettings::apply` sets `EditingConfig`'s indentation and new
+  line ending. The host puts `max_line_length` in `ViewConfig::rulers` (rustext-egui's, which
+  this crate doesn't depend on) and picks the folder: gitgud reads the working tree's even for a
+  diff of an old commit.
+- `charset`, `trim_trailing_whitespace` and `insert_final_newline` are left to the host's save.
+
 ## Inspiration (read their code, don't copy it)
 
 | Project | Take |
