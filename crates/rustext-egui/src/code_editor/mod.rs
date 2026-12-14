@@ -27,6 +27,7 @@ mod paint;
 mod palette;
 mod response;
 mod rows;
+mod scroll;
 mod smart_select;
 mod structure;
 mod unicode;
@@ -101,6 +102,8 @@ pub struct EditorView {
     last_press: Option<(f64, Pos2, u8)>,
     pub(crate) widest_line_px: f32,
     reveal_primary_cursor: bool,
+    /// Whether the cursor revealed next, when off screen, is put in the middle of the viewport.
+    center_revealed_cursor: bool,
     geometry: Option<EditorGeometry>,
     /// The find / replace widget (Ctrl+F, Ctrl+H).
     pub find: FindState,
@@ -152,6 +155,13 @@ impl EditorView {
     /// Scrolls so the primary cursor is visible on the next frame.
     pub fn reveal_cursor(&mut self) {
         self.reveal_primary_cursor = true;
+    }
+
+    /// Scrolls so the primary cursor is visible on the next frame, centered when it is off screen
+    /// (Monaco's `revealLineInCenterIfOutsideViewport`, used by go to change).
+    pub fn reveal_cursor_centered(&mut self) {
+        self.reveal_primary_cursor = true;
+        self.center_revealed_cursor = true;
     }
 
     pub fn pending_chords(&self) -> &[KeyChord] {
@@ -563,6 +573,7 @@ impl<'a> CodeEditor<'a> {
         if self.view.reveal_primary_cursor {
             self.reveal_primary_cursor(ui, &metrics);
             self.view.reveal_primary_cursor = false;
+            self.view.center_revealed_cursor = false;
         }
         self.clamp_scroll(&metrics);
 
@@ -739,93 +750,6 @@ impl<'a> CodeEditor<'a> {
         } else {
             starts.iter().rev().find(|&&start| start < head).or(starts.last()).copied()
         }
-    }
-
-    // ---- scrolling ----
-
-    fn content_height(&self, metrics: &Metrics) -> f32 {
-        self.row_count() as f32 * metrics.row_height + self.config.padding_top
-    }
-
-    fn max_scroll_y(&self, metrics: &Metrics) -> f32 {
-        let content_height = self.content_height(metrics);
-        if self.config.scroll_beyond_last_line {
-            (content_height - metrics.row_height).max(0.0)
-        } else {
-            (content_height - metrics.text_rect.height()).max(0.0)
-        }
-    }
-
-    fn max_scroll_x(&self, metrics: &Metrics) -> f32 {
-        if self.view.wraps.is_wrapping() {
-            return 0.0;
-        }
-        (self.view.widest_line_px + metrics.char_width * 4.0 - metrics.text_rect.width()).max(0.0)
-    }
-
-    /// The horizontal scrollbar's track: a strip over the bottom of the text, when lines overflow.
-    fn horizontal_scrollbar_track(&self, metrics: &Metrics) -> Option<Rect> {
-        const HEIGHT: f32 = 10.0;
-        (self.max_scroll_x(metrics) > 0.0).then(|| {
-            Rect::from_min_max(
-                pos2(metrics.text_rect.left(), metrics.text_rect.bottom() - HEIGHT),
-                metrics.text_rect.right_bottom(),
-            )
-        })
-    }
-
-    fn horizontal_scrollbar_thumb(&self, metrics: &Metrics) -> Option<Rect> {
-        let track = self.horizontal_scrollbar_track(metrics)?;
-        let content_width = self.max_scroll_x(metrics) + metrics.text_rect.width();
-        let thumb_width = (track.width() * metrics.text_rect.width() / content_width)
-            .clamp(20.0_f32.min(track.width()), track.width());
-        let fraction = self.view.scroll_offset.x / self.max_scroll_x(metrics);
-        let left = track.left() + fraction * (track.width() - thumb_width);
-        Some(Rect::from_min_size(pos2(left, track.top()), vec2(thumb_width, track.height())))
-    }
-
-    fn clamp_scroll(&mut self, metrics: &Metrics) {
-        let max_scroll_x = self.max_scroll_x(metrics);
-        self.view.scroll_offset.x = self.view.scroll_offset.x.clamp(0.0, max_scroll_x);
-        self.view.scroll_offset.y = self.view.scroll_offset.y.clamp(0.0, self.max_scroll_y(metrics));
-    }
-
-    fn reveal_primary_cursor(&mut self, ui: &Ui, metrics: &Metrics) {
-        let text = self.state.text().clone();
-        let head = text.position(self.state.selections().primary().head);
-        let margin = self.config.cursor_surrounding_lines as f32 * metrics.row_height;
-        let cursor_top =
-            self.config.padding_top + self.row_of_position(head.line, head.column) as f32 * metrics.row_height;
-        let viewport_height = metrics.text_rect.height();
-        let top_limit = cursor_top - margin;
-        let bottom_limit = cursor_top + metrics.row_height + margin - viewport_height;
-        if self.view.scroll_offset.y > top_limit {
-            self.view.scroll_offset.y = top_limit.max(0.0);
-        } else if self.view.scroll_offset.y < bottom_limit {
-            self.view.scroll_offset.y = bottom_limit;
-        }
-
-        let layout = self.layout_line(ui, metrics, head.line);
-        let cursor_x = layout.x_of_column(head.column);
-        self.view.widest_line_px = self.view.widest_line_px.max(layout.width());
-        let horizontal_margin = metrics.char_width * 4.0;
-        let viewport_width = metrics.text_rect.width();
-        if cursor_x - self.view.scroll_offset.x < horizontal_margin.min(cursor_x) {
-            self.view.scroll_offset.x = (cursor_x - horizontal_margin).max(0.0);
-        } else if cursor_x - self.view.scroll_offset.x > viewport_width - horizontal_margin {
-            self.view.scroll_offset.x = cursor_x - viewport_width + horizontal_margin;
-        }
-    }
-
-    fn scrollbar_thumb(&self, metrics: &Metrics) -> Rect {
-        let track = metrics.scrollbar_rect;
-        let total_height = self.max_scroll_y(metrics) + metrics.text_rect.height();
-        let thumb_height = (track.height() * metrics.text_rect.height() / total_height)
-            .clamp(20.0_f32.min(track.height()), track.height());
-        let fraction =
-            if self.max_scroll_y(metrics) > 0.0 { self.view.scroll_offset.y / self.max_scroll_y(metrics) } else { 0.0 };
-        let top = track.top() + fraction * (track.height() - thumb_height);
-        Rect::from_min_size(pos2(track.left(), top), vec2(track.width(), thumb_height))
     }
 }
 

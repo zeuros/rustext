@@ -158,6 +158,22 @@ fn f7_goes_to_the_next_change() {
 }
 
 #[test]
+fn going_to_a_change_off_screen_centers_it() {
+    let old: String = (0..200).map(|line| format!("line {line}\n")).collect();
+    let new = old.replace("line 100\n", "hundred\n");
+    let mut document = DiffDocument::new(&old, &new);
+    document.go_to_change(true);
+    let harness = harness_of(document, DiffViewConfig { inline_below_width: 0.0, ..DiffViewConfig::default() });
+    let geometry = harness.state().document.new_view.geometry().expect("drawn");
+    let change_center = geometry.row_top(100) + geometry.row_height / 2.0;
+    let viewport_center = geometry.text_rect.center().y;
+    assert!(
+        (change_center - viewport_center).abs() <= geometry.row_height,
+        "the change is at {change_center}, the viewport's center at {viewport_center}"
+    );
+}
+
+#[test]
 fn clicking_a_collapsed_region_expands_it() {
     let old: String = (0..30).map(|line| format!("line {line}\n")).collect();
     let new = old.replace("line 20\n", "twenty\n");

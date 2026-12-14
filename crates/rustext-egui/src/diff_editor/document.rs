@@ -159,7 +159,7 @@ impl DiffDocument {
         let offset = text.line_start(target_line.min(text.last_line()));
         self.new.execute(Command::SetSelections(Selections::cursor(offset)));
         self.focused_side = DiffSide::New;
-        self.new_view.reveal_cursor();
+        self.new_view.reveal_cursor_centered();
     }
 
     /// Puts the cursor of `side` at the start of the `index`th moved block there, the other end
@@ -172,7 +172,7 @@ impl DiffDocument {
         };
         let offset = state.text().line_start(line.min(state.text().last_line()));
         state.execute(Command::SetSelections(Selections::cursor(offset)));
-        view.reveal_cursor();
+        view.reveal_cursor_centered();
         self.focused_side = side;
     }
 
