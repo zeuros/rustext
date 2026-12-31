@@ -3283,9 +3283,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.157"
+version = "1.0.158"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+checksum = "32677bed4724cf5acfc0a6e253be59bdf934239bd35e0e5f7c67966db69bf39a"
 dependencies = [
  "itoa",
  "memchr",
@@ -3825,9 +3825,9 @@ dependencies = [
 
 [[package]]
 name = "tree-sitter-c-sharp"
-version = "0.25.0"
+version = "0.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21693507657ac083a43a7b00452521eef1760a54dbde80d9b1567367daa5257d"
+checksum = "1aebf0e702362e056795aaf5058b52837b854ff3b992b8dd061c71ceb9ea90fb"
 dependencies = [
  "cc",
  "tree-sitter-language",
@@ -3971,9 +3971,9 @@ dependencies = [
 
 [[package]]
 name = "tree-sitter-yaml"
-version = "0.7.2"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53c223db85f05e34794f065454843b0668ebc15d240ada63e2b5939f43ce7c97"
+checksum = "4398ce38cb0547c54f972b4b4fe6ec192d7cf432e838f1a45996c6ee3eb5c214"
 dependencies = [
  "cc",
  "tree-sitter-language",
